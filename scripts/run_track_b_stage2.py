@@ -8,7 +8,7 @@ so Stage 2 can never silently evaluate a retrained or corrupted model.
 
 Usage (from the repo root)::
 
-    python -m scripts.run_track_b_stage2 [--drive-sync-dir DIR] [--only STEP ...]
+    python -m scripts.run_track_b_stage2 [--drive-sync-dir DIR] [--chexpert-cache-dir DIR]
 """
 
 from __future__ import annotations

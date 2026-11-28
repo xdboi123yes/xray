@@ -155,6 +155,28 @@ def _forward_ctx(cfg: EvalConfig, device: torch.device) -> contextlib.AbstractCo
     return contextlib.nullcontext()
 
 
+def _forward_logits(
+    model: torch.nn.Module, inputs: torch.Tensor, cfg: EvalConfig, device: torch.device
+) -> torch.Tensor:
+    """Forward under fp16 autocast when enabled, retrying in fp32 if fp16 overflows.
+
+    Checkpoints with very large BatchNorm statistics (e.g. A9, trained without augmentation)
+    can exceed the fp16 range under MC-dropout; the fp32 retry keeps those rows exact.
+    """
+    with _forward_ctx(cfg, device):
+        logits = model(inputs)
+    if not torch.isfinite(logits).all():
+        logits = model(inputs.float())
+    return logits.float()
+
+
+def assert_finite_probs(y_probs: list[float], ablation_id: str) -> None:
+    """Refuse to persist metrics computed from non-finite probabilities."""
+    bad = sum(1 for p in y_probs if not torch.isfinite(torch.tensor(float(p))))
+    if bad:
+        raise ValueError(f"[{ablation_id}] {bad} non-finite probabilities; refusing to write metrics")
+
+
 def predict_probs_plain(
     model: torch.nn.Module,
     images: torch.Tensor,
@@ -163,9 +185,9 @@ def predict_probs_plain(
     temperature: float = 1.0,
 ) -> torch.Tensor:
     """Return batched softmax probabilities [B, 2] with a single forward."""
-    with torch.no_grad(), _forward_ctx(cfg, device):
-        logits = model(images.to(device))
-    return torch.softmax(logits.float() / max(temperature, 1e-6), dim=1).cpu()
+    with torch.no_grad():
+        logits = _forward_logits(model, images.to(device), cfg, device)
+    return torch.softmax(logits / max(temperature, 1e-6), dim=1).cpu()
 
 
 def predict_probs_uncertain_decomposed(
@@ -200,9 +222,8 @@ def predict_probs_uncertain_decomposed(
             while done < mc_passes:
                 k = min(reps_per_forward, mc_passes - done)
                 chunk = view_dev.repeat(k, 1, 1, 1)
-                with _forward_ctx(cfg, device):
-                    logits = model(chunk)
-                probs = torch.softmax(logits.float() / temp, dim=1).reshape(k, batch, 2).cpu()
+                logits = _forward_logits(model, chunk, cfg, device)
+                probs = torch.softmax(logits / temp, dim=1).reshape(k, batch, 2).cpu()
                 view_chunks.append(probs)
                 done += k
             per_view_tensors.append(torch.cat(view_chunks, dim=0))  # [T, B, 2]
@@ -522,6 +543,7 @@ def evaluate_one(ablation_id: str, cfg: EvalConfig) -> None:
 
     y_true = outcome.pop("y_true")
     y_probs = outcome.pop("y_probs")
+    assert_finite_probs(y_probs, spec.ablation_id)
     metrics = compute_all_metrics(y_true, y_probs, threshold=0.5)
     metrics["ece"] = expected_calibration_error(y_true, y_probs, n_bins=settings.evaluation.ece_bins)
     metrics.update(classwise_ece(y_true, y_probs, n_bins=settings.evaluation.ece_bins))
