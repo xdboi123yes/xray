@@ -107,7 +107,8 @@ def test_more_than_forty_percent_of_cited_references_are_from_the_last_five_year
     assert len(recent) / len(cited) > MIN_RECENT_SHARE
 
 
-_LATEX_TOOLS = ("latexmk", "pdflatex", "bibtex")
+# gs converts the MDPI class's .eps logos to PDF during the build.
+_LATEX_TOOLS = ("latexmk", "pdflatex", "bibtex", "gs")
 _MDPI_CLASS = PAPER_DIR / "Definitions" / "mdpi.cls"
 _PACKAGE_RE = re.compile(r"\\(?:RequirePackage|usepackage)(?:\[[^\]]*\])?\{([^}]*)\}")
 
@@ -149,7 +150,8 @@ def test_bibtex_resolves_every_citation_with_the_mdpi_style(
 
 
 @pytest.mark.skipif(
-    any(shutil.which(tool) is None for tool in _LATEX_TOOLS), reason="LaTeX toolchain not installed"
+    any(shutil.which(tool) is None for tool in _LATEX_TOOLS),
+    reason="LaTeX toolchain or Ghostscript not installed",
 )
 @pytest.mark.parametrize("manuscript", MANUSCRIPTS, ids=lambda p: p.name)
 def test_manuscript_compiles_with_no_undefined_citations_or_references(
