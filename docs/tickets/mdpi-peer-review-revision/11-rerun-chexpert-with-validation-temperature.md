@@ -11,4 +11,4 @@
 - [ ] `tests/unit/test_track_b_manuscript.py` passes after the A14/A14b numbers are updated wherever they appear (Abstract, Table 4, Section 5.9, Table 11, Limitation 2, response letter R2-C13 and internal note), and the "raw Tier-2 probabilities" caveats are removed from Section 3.5, Table 4, and Table 11.
 - [ ] `docs/reproducibility.md#track-b-result-sources` marks A14/A14b as temperature-scaled.
 
-Cost: A14 is ~8 min (202 images); A14b is ~4 h (4,000 images at ~3.7 s each with MC Dropout × TTA). Run `eval_A14` first as a check that the temperature is applied before committing to A14b.
+Cost: A14 is ~8 min (202 images); A14b is ~4 h (4,000 images at ~3.7 s each with MC Dropout × TTA). `eval_A14b` reads its recalibration threshold from the A14 JSON, so `--rerun eval_A14` always runs A14b too: check that `outputs/logs/stage2/eval_A14.log` shows `T_cal=1.6205` once A14 finishes (~8 min), and kill the run if it does not.
