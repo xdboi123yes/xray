@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -135,3 +136,67 @@ def test_verify_stage1_inputs_rejects_wrong_protocol(tmp_path: Path):
 @pytest.mark.parametrize("missing", ["data/processed/calibration.csv", "outputs/provenance/split_manifest.json"])
 def test_stage1_inputs_include_splits_and_manifest(missing: str):
     assert missing in STAGE1_INPUTS
+
+
+def test_benchmark_uses_the_measured_a13_escalation_rate():
+    plan = build_stage2_plan(python="python")
+    names = _names(plan)
+    bench = plan[names.index("benchmark_latency")]
+    a13_json = "outputs/results/A13_Tiered_ArkPlus.json"
+    assert a13_json in bench.inputs
+    assert bench.argv[bench.argv.index("--escalation-from") + 1] == a13_json
+    assert names.index("eval_A13") < names.index("benchmark_latency")
+
+
+def test_benchmark_reads_escalation_rate_from_result_json(tmp_path):
+    from scripts.benchmark_latency import escalation_rate_from
+
+    result = tmp_path / "A13.json"
+    result.write_text(json.dumps({"percent_tier2": 43.9}))
+    assert escalation_rate_from(result) == pytest.approx(0.439)
+
+
+def test_smoke_plan_limits_every_evaluation_and_skips_derived_steps():
+    from scripts.run_track_b_stage2 import build_smoke_plan
+
+    smoke = {s.name: s for s in build_smoke_plan(build_stage2_plan(python="python"), n_images=32)}
+    for name in ("eval_A1", "eval_A9", "eval_A13", "eval_A14b", "predictions_arkplus"):
+        assert smoke[name].argv[-2:] == ("--limit", "32"), name
+    for full in ("calibrate_temperature", "eval_A14"):
+        assert "--limit" not in smoke[full].argv, full
+    assert "prepare_chexpert" in smoke
+    for derived in ("ablation_json", "statistical_tests", "benchmark_latency", "provenance_gate"):
+        assert derived not in smoke
+
+
+def _py_step(name: str, out: str, payload: str, full_n: int | None = 100):
+    from scripts.run_track_b_stage2 import Step
+
+    code = f"import pathlib; p=pathlib.Path({out!r}); p.parent.mkdir(parents=True, exist_ok=True); p.write_text({payload!r})"
+    return Step(name, (sys.executable, "-c", code), outputs=(out,), smoke="scale", full_n=full_n)
+
+
+def test_smoke_run_estimates_full_runtime_flags_nan_and_removes_smoke_outputs(tmp_path: Path):
+    from scripts.run_track_b_stage2 import run_smoke
+
+    plan = [
+        _py_step("eval_ok", "outputs/results/ok.json", '{"auc": 0.9}'),
+        _py_step("eval_nan", "outputs/results/nan.json", '{"auc": NaN}'),
+    ]
+    report = run_smoke(plan, root=tmp_path, n_images=10)
+    by_name = {r["step"]: r for r in report["steps"]}
+    assert by_name["eval_ok"]["status"] == "ok"
+    assert by_name["eval_ok"]["estimated_full_seconds"] == pytest.approx(by_name["eval_ok"]["seconds"] * 10, rel=1e-6)
+    assert by_name["eval_nan"]["status"] == "failed"
+    assert "non-finite" in by_name["eval_nan"]["detail"]
+    assert report["green"] is False
+    assert not (tmp_path / "outputs/results/ok.json").exists()
+
+
+def test_smoke_refuses_to_run_over_a_real_stage2_run(tmp_path: Path):
+    from scripts.run_track_b_stage2 import STATE_PATH, run_smoke
+
+    (tmp_path / STATE_PATH).parent.mkdir(parents=True)
+    (tmp_path / STATE_PATH).write_text(json.dumps({"completed": {"calibrate_temperature": {}}}))
+    with pytest.raises(SystemExit, match="real Stage 2"):
+        run_smoke([], root=tmp_path, n_images=10)

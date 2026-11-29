@@ -13,7 +13,7 @@ import sys
 
 import mlflow
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 from tqdm import tqdm
 
 # Add src/ to path
@@ -82,7 +82,7 @@ def main() -> None:
         "--n-bootstrap",
         type=int,
         default=2000,
-        help="Bootstrap iterations for 95% confidence intervals",
+        help="Bootstrap iterations for 95%% confidence intervals",
     )
     parser.add_argument(
         "--recalibrate-from",
@@ -91,6 +91,7 @@ def main() -> None:
         help="Result JSON of another CheXpert cohort (A14); report this cohort at that cohort's "
         "Youden-J threshold as an out-of-sample threshold recalibration.",
     )
+    parser.add_argument("--limit", type=int, default=None, help="Evaluate only the first N images (smoke runs; never for reported numbers)")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -195,6 +196,8 @@ def main() -> None:
             mlflow.end_run()
         raise SystemExit(2)
 
+    if args.limit is not None:
+        test_dataset = Subset(test_dataset, range(min(args.limit, len(test_dataset))))
     test_loader = DataLoader(test_dataset, batch_size=1, shuffle=False)
     print(f"Evaluating tiered system zero-shot on {len(test_dataset)} CheXpert images ({chexpert_csv})...")
 

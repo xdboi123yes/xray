@@ -21,9 +21,13 @@ import shutil
 import subprocess
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
+
+from tcrp.evaluation.provenance import check_result_files
 
 PROTOCOL_VERSION = "patient-disjoint-v1"
 STATE_PATH = "outputs/provenance/stage2_state.json"
@@ -94,6 +98,27 @@ class Step:
     argv: tuple[str, ...]
     inputs: tuple[str, ...] = ()
     outputs: tuple[str, ...] = field(default_factory=tuple)
+    # Smoke behaviour: "run" as-is, "scale" with --limit N (outputs discarded), "skip" entirely.
+    smoke: str = "skip"
+    full_n: int | None = None  # images a full run processes, for runtime extrapolation
+
+
+# Images per full run: NIH test, NIH test + val (prediction exports), CheXpert cohorts.
+_N_TEST, _N_VAL, _N_CHX_LARGE = 4850, 3259, 4000
+
+
+def _smoke_profile(name: str) -> tuple[str, int | None]:
+    # A14 runs in full: 202 images, and a subsample may hold no positive to derive the
+    # Youden threshold that A14b recalibrates from.
+    if name in ("calibrate_temperature", "calibrate_conformal", "prepare_chexpert", "eval_A14"):
+        return "run", None
+    if name == "eval_A14b":
+        return "scale", _N_CHX_LARGE
+    if name.startswith("eval_"):
+        return "scale", _N_TEST
+    if name.startswith("predictions_"):
+        return "scale", _N_TEST + _N_VAL
+    return "skip", None
 
 
 def build_stage2_plan(
@@ -229,11 +254,13 @@ def build_stage2_plan(
         Step(
             "benchmark_latency",
             (*py, "scripts/benchmark_latency.py", "--mc-passes", str(mc_passes),
-             "--tta-passes", str(tta_passes), "--output", "outputs/results/benchmark_latency.json"),
-            inputs=(T1, EFF, ARK),
+             "--tta-passes", str(tta_passes), "--output", "outputs/results/benchmark_latency.json",
+             "--escalation-from", "outputs/results/A13_Tiered_ArkPlus.json"),
+            inputs=(T1, EFF, ARK, "outputs/results/A13_Tiered_ArkPlus.json"),
             outputs=("outputs/results/benchmark_latency.json",),
         ),
     ]
+    steps = [replace(s, smoke=_smoke_profile(s.name)[0], full_n=_smoke_profile(s.name)[1]) for s in steps]
     produced = tuple(dict.fromkeys(o for s in steps for o in s.outputs))
     steps.append(
         Step(
@@ -244,6 +271,56 @@ def build_stage2_plan(
         )
     )
     return steps
+
+
+def build_smoke_plan(plan: list[Step], n_images: int) -> list[Step]:
+    """Steps a smoke rehearsal runs: calibration/data prep as-is, every evaluation on ``n_images``."""
+    return [
+        replace(s, argv=(*s.argv, "--limit", str(n_images))) if s.smoke == "scale" else s
+        for s in plan
+        if s.smoke != "skip"
+    ]
+
+
+def run_smoke(plan: list[Step], root: Path, n_images: int) -> dict[str, Any]:
+    """Rehearse ``plan`` (already a smoke plan) and extrapolate each step to a full run.
+
+    Every step must exit 0, write its outputs, and hold only finite numbers. Outputs of
+    ``scale`` steps are deleted afterwards so no subsampled result can pass for a real one.
+    """
+    if _load_state(root).get("completed"):
+        raise SystemExit(f"[smoke] {STATE_PATH} records a real Stage 2 run; smoke would clobber its outputs.")
+    log_dir = root / "outputs/logs/stage2_smoke"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    rows: list[dict[str, Any]] = []
+    try:
+        for step in plan:
+            log_path = log_dir / f"{step.name}.log"
+            t0 = time.time()
+            with log_path.open("w") as log:
+                rc = subprocess.call(list(step.argv), cwd=root, stdout=log, stderr=subprocess.STDOUT)
+            seconds = round(time.time() - t0, 2)
+            missing = [p for p in step.outputs if not (root / p).is_file()]
+            problems = ([f"rc={rc}"] if rc else []) + ([f"missing {missing}"] if missing else [])
+            problems += check_result_files(root / p for p in step.outputs if (root / p).is_file())
+            estimate = seconds * step.full_n / n_images if step.smoke == "scale" and step.full_n else seconds
+            rows.append({"step": step.name, "status": "failed" if problems else "ok", "seconds": seconds,
+                         "estimated_full_seconds": round(estimate, 2), "detail": "; ".join(problems)})
+            print(f"[smoke] {rows[-1]['status'].upper():<6} {step.name:<26} {seconds:>8.1f}s "
+                  f"-> full ~{estimate / 3600:.2f} h {rows[-1]['detail']}", flush=True)
+            if rc != 0:
+                break
+    finally:
+        for step in plan:
+            if step.smoke == "scale":
+                for out in step.outputs:
+                    (root / out).unlink(missing_ok=True)
+    report = {"n_images": n_images, "green": all(r["status"] == "ok" for r in rows) and len(rows) == len(plan),
+              "estimated_full_hours": round(sum(r["estimated_full_seconds"] for r in rows) / 3600, 2), "steps": rows}
+    (log_dir / "summary.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(f"[smoke] {'GREEN' if report['green'] else 'RED'}: ~{report['estimated_full_hours']} h for the "
+          f"rehearsed steps (upper bound; fixed per-step overhead is extrapolated too)", flush=True)
+    return report
 
 
 def _outputs_present(step: Step, root: Path) -> bool:
@@ -340,6 +417,10 @@ def run(plan: list[Step], root: Path, drive_dir: Path | None) -> int:
             print(f"[stage2] FAILED {step.name} rc={rc} missing_outputs={missing_out} ({seconds}s); "
                   f"see {log_path}", flush=True)
             return 1
+        integrity = check_result_files(root / p for p in step.outputs)
+        if integrity:
+            print(f"[stage2] FAILED {step.name}: {'; '.join(integrity)}", flush=True)
+            return 1
         state["completed"][step.name] = {"seconds": seconds, "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S")}
         _save_state(root, state)
         print(f"[stage2] DONE {step.name} ({seconds}s)", flush=True)
@@ -363,6 +444,9 @@ def main() -> None:
     parser.add_argument("--num-workers", type=int, default=8)
     parser.add_argument("--chexpert-cache-dir", default=None,
                         help="Drive folder caching the CheXpert valid/ and large_sample/ images.")
+    parser.add_argument("--smoke", type=int, default=None, metavar="N",
+                        help="Rehearse calibration + every evaluation on N images, report NaNs and "
+                             "extrapolated runtimes, then discard the subsampled outputs.")
     parser.add_argument("--skip-stage1-check", action="store_true",
                         help="Do not verify Stage 1 checkpoint hashes (never for paper runs).")
     args = parser.parse_args()
@@ -382,6 +466,8 @@ def main() -> None:
         micro_batch=args.micro_batch, num_workers=args.num_workers,
         chexpert_cache_dir=args.chexpert_cache_dir,
     )
+    if args.smoke is not None:
+        sys.exit(0 if run_smoke(build_smoke_plan(plan, args.smoke), root, args.smoke)["green"] else 1)
     sys.exit(run(plan, root, args.drive_sync_dir))
 
 

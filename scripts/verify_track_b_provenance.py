@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from tcrp.evaluation.provenance import (
     build_provenance_manifest,
+    find_result_integrity_errors,
     verify_provenance_manifest,
     verify_split_csv_hashes,
 )
@@ -75,6 +76,7 @@ def main() -> None:
     root = Path.cwd()
     errors = verify_split_csv_hashes(root / SPLIT_MANIFEST, root / "data/processed")
     errors += verify_stage1_inputs(root, root / STAGE1_SUMMARY_PATH)
+    errors += find_result_integrity_errors(root / "outputs/results")
     test_rows = json.loads((root / SPLIT_MANIFEST).read_text())["splits"]["test"]["rows"]
     for pred in PREDICTIONS:
         n = len(pd.read_csv(root / pred))

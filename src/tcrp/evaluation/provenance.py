@@ -143,6 +143,56 @@ def verify_split_csv_hashes(split_manifest_path: str | Path, processed_dir: str 
     return errors
 
 
+def _non_finite_paths(value: Any, path: str) -> list[str]:
+    if isinstance(value, float) and not math.isfinite(value):
+        return [path]
+    if isinstance(value, dict):
+        return [p for k, v in value.items() for p in _non_finite_paths(v, f"{path}.{k}" if path else str(k))]
+    if isinstance(value, list):
+        return [p for i, v in enumerate(value) for p in _non_finite_paths(v, f"{path}[{i}]")]
+    return []
+
+
+def find_result_integrity_errors(results_dir: str | Path) -> list[str]:
+    """Return one error per result artifact under ``results_dir`` holding NaN/inf or placeholder rows."""
+    root = Path(results_dir)
+    return check_result_files(sorted([*root.glob("*.json"), *root.glob("*.csv")]))
+
+
+def check_result_files(paths: Iterable[str | Path]) -> list[str]:
+    """Return one error per file holding NaN/inf numbers or placeholder rows.
+
+    ``*.json``: every nested number, plus ``provenance: preliminary_placeholder`` rows.
+    ``*.csv``: every numeric column whose name contains ``prob``. Other suffixes are ignored.
+    """
+    import pandas as pd
+
+    errors: list[str] = []
+    files = [Path(p) for p in paths]
+    for path in (p for p in files if p.suffix == ".json"):
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        bad = _non_finite_paths(payload, "")
+        if bad:
+            errors.append(f"{path.name}: non-finite values at {', '.join(bad[:5])}")
+        rows = payload if isinstance(payload, list) else [payload]
+        placeholders = [
+            str(r.get("ablation_id", "?"))
+            for r in rows
+            if isinstance(r, dict) and r.get("provenance") == "preliminary_placeholder"
+        ]
+        if placeholders:
+            errors.append(f"{path.name}: placeholder rows without real metrics: {placeholders}")
+    for path in (p for p in files if p.suffix == ".csv"):
+        frame = pd.read_csv(path)
+        bad_cols = [
+            c for c in frame.columns
+            if "prob" in c and pd.api.types.is_numeric_dtype(frame[c]) and not frame[c].map(math.isfinite).all()
+        ]
+        if bad_cols:
+            errors.append(f"{path.name}: non-finite values in columns {bad_cols}")
+    return errors
+
+
 def _validate_calibration_protocol(metadata: dict[str, Any]) -> list[str]:
     """Validate strict Validation-Split temperature before Calibration-Split conformal order."""
     errors: list[str] = []

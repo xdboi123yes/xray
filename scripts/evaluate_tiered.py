@@ -6,7 +6,7 @@ import sys
 
 import mlflow
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 from tqdm import tqdm
 
 # Add src/ to path
@@ -73,6 +73,7 @@ def main() -> None:
     parser.add_argument('--dynamic-threshold', type=str2bool, default=False, help="Enable dynamic thresholding")
     parser.add_argument('--tier2-backbone', type=str, default="efficientnet_b4", choices=["efficientnet_b4", "ark_plus"],
                         help="Tier 2 model backbone type")
+    parser.add_argument('--limit', type=int, default=None, help="Evaluate only the first N images (smoke runs; never for reported numbers)")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -260,6 +261,8 @@ def main() -> None:
         transform=ClassicalAugmentation(image_size=image_size, is_training=False).pipeline
     )
     
+    if args.limit is not None:
+        test_dataset = Subset(test_dataset, range(min(args.limit, len(test_dataset))))
     # DataLoader (batch size 1 for sequential routing simulation)
     test_loader = DataLoader(test_dataset, batch_size=1, shuffle=False)
     

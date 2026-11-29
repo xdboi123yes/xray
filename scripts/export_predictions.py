@@ -26,7 +26,7 @@ import sys
 import numpy as np
 import pandas as pd
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 
@@ -72,11 +72,15 @@ def _run_split(
     image_size: int,
     mc_passes: int,
     esc_threshold: float,
+    limit: int | None = None,
 ) -> pd.DataFrame:
     """Run both tiers over a split and return a per-image dataframe."""
     transform = ClassicalAugmentation(image_size=image_size, is_training=False).pipeline
+    dataset: NIHChestXrayDataset | Subset = NIHChestXrayDataset(csv_file=csv_file, transform=transform)
+    if limit is not None:
+        dataset = Subset(dataset, range(min(limit, len(dataset))))
     loader = DataLoader(
-        NIHChestXrayDataset(csv_file=csv_file, transform=transform),
+        dataset,
         batch_size=1,
         shuffle=False,
     )
@@ -143,6 +147,7 @@ def main() -> None:
         default="outputs/results/val_predictions.csv",
         help="Path to save per-image validation predictions (used for validation-only routing grid search).",
     )
+    parser.add_argument("--limit", type=int, default=None, help="Evaluate only the first N images (smoke runs; never for reported numbers)")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -181,13 +186,13 @@ def main() -> None:
         raise SystemExit(f"{test_csv} not found — run preprocessing first.")
 
     print("Running both tiers over the test split...")
-    df = _run_split(test_csv, tier1, tier2, device, image_size, args.mc_passes, esc_threshold)
+    df = _run_split(test_csv, tier1, tier2, device, image_size, args.mc_passes, esc_threshold, args.limit)
 
     # Temperature scaling: fit T strictly on the validation split, apply to test probs.
     if os.path.exists(val_csv):
         print("Fitting temperature on the validation split...")
         val_df = _run_split(
-            val_csv, tier1, tier2, device, image_size, args.mc_passes, esc_threshold
+            val_csv, tier1, tier2, device, image_size, args.mc_passes, esc_threshold, args.limit
         )
         eps = 1e-6
         v_logit = np.log(np.clip(val_df["tiered_prob"], eps, 1 - eps)) - np.log(

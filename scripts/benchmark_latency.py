@@ -21,6 +21,7 @@ import os
 import platform
 import sys
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -205,6 +206,11 @@ def benchmark_backbone(
     return res
 
 
+def escalation_rate_from(result_json: str | Path) -> float:
+    """Measured Tier 2 escalation fraction from an evaluation result JSON (``percent_tier2``)."""
+    return float(json.loads(Path(result_json).read_text(encoding="utf-8"))["percent_tier2"]) / 100.0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Comprehensive TCR-P latency & complexity benchmark")
     parser.add_argument("--warmup", type=int, default=20)
@@ -212,7 +218,10 @@ def main() -> None:
     parser.add_argument("--mc-passes", type=int, default=20)
     parser.add_argument("--tta-passes", type=int, default=10)
     parser.add_argument("--micro-batch", type=int, default=64)
-    parser.add_argument("--escalation-rate", type=float, default=0.26)
+    parser.add_argument("--escalation-rate", type=float, default=0.26,
+                        help="Assumed Tier 2 escalation fraction (ignored with --escalation-from)")
+    parser.add_argument("--escalation-from", type=str, default=None,
+                        help="Result JSON whose measured percent_tier2 sets the escalation rate (e.g. A13)")
     parser.add_argument("--output", type=str, default="outputs/results/benchmark_latency.json")
     args = parser.parse_args()
 
@@ -267,7 +276,7 @@ def main() -> None:
             except Exception:
                 emissions_kg = None
 
-    esc = args.escalation_rate
+    esc = escalation_rate_from(args.escalation_from) if args.escalation_from else args.escalation_rate
     t1_ms = t1["single_pass_bs1"]["mean_ms"]
     eff_single_ms = t2_eff["single_pass_bs1"]["mean_ms"]
     ark_single_ms = t2_ark["single_pass_bs1"]["mean_ms"]
@@ -277,6 +286,7 @@ def main() -> None:
     # Apples-to-apples expected tiered latency: E[L] = L_T1 + esc * L_T2
     comparisons = {
         "escalation_rate_assumed": esc,
+        "escalation_rate_source": args.escalation_from or "cli_default",
         "single_pass_tiered_eff_ms": t1_ms + esc * eff_single_ms,
         "single_pass_always_eff_ms": eff_single_ms,
         "single_pass_eff_savings_pct": 100.0 * (1.0 - (t1_ms + esc * eff_single_ms) / max(eff_single_ms, 1e-6)),

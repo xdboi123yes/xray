@@ -599,3 +599,35 @@ def test_verify_split_csv_hashes_flags_regenerated_or_missing_splits(tmp_path: P
     assert any("test" in e and "mismatch" in e.lower() for e in errors)
     assert any("calibration" in e and "missing" in e.lower() for e in errors)
     assert len(errors) == 2
+
+
+def test_result_integrity_flags_nan_inf_and_placeholder_rows(tmp_path: Path) -> None:
+    import json
+
+    import pandas as pd
+    from tcrp.evaluation.provenance import find_result_integrity_errors
+
+    results = tmp_path / "outputs" / "results"
+    results.mkdir(parents=True)
+    (results / "A1.json").write_text(json.dumps({"metrics": {"auc_roc": 0.92, "ece": None}}))
+    (results / "A9.json").write_text('{"metrics": {"auc_roc": NaN, "nested": [1.0, Infinity]}}')
+    (results / "ablation.json").write_text(json.dumps([{"ablation_id": "A2", "provenance": "preliminary_placeholder"}]))
+    pd.DataFrame({"y_true": [0, 1], "tier1_prob": [0.1, float("nan")], "image_id": ["a", "b"]}).to_csv(
+        results / "tiered_predictions.csv", index=False
+    )
+    errors = find_result_integrity_errors(results)
+    joined = "\n".join(errors)
+    assert "A9.json" in joined and "metrics.auc_roc" in joined and "metrics.nested[1]" in joined
+    assert "A2" in joined and "placeholder" in joined
+    assert "tiered_predictions.csv" in joined and "tier1_prob" in joined
+    assert "A1.json" not in joined
+    assert len(errors) == 3  # one error per offending file
+
+
+def test_result_integrity_accepts_clean_results(tmp_path: Path) -> None:
+    import json
+
+    from tcrp.evaluation.provenance import find_result_integrity_errors
+
+    (tmp_path / "A1.json").write_text(json.dumps({"metrics": {"auc_roc": 0.92}}))
+    assert find_result_integrity_errors(tmp_path) == []
