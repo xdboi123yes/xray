@@ -15,8 +15,9 @@
 > - Selective triage / referral to clinicians (Introduction) → Awasthi et al., *Radiol. Artif. Intell.* 2025, 7, e240277, doi:10.1148/ryai.240277 (`awasthi2025collaborative`); the phrase now reads "human–AI collaborative referral systems" to match the cited work.
 > - Uncertainty-guided clinical workflows (Related Work) → Lambert et al., *Artif. Intell. Med.* 2024, 150, 102830, doi:10.1016/j.artmed.2024.102830 (`lambert2024trustworthy`); the phrase now reads "Recent reviews of trustworthy clinical AI".
 > - `jmir2026luana` was never cited in the text, so it was dropped without a replacement.
+> - A follow-up DOI audit (`scripts/verify_references.py`) found that `graham2023uncertainty`'s DOI resolves to an unrelated article, so it was removed too. Its two uses now cite Hunter et al., *Acad. Radiol.* 2025, 32, 1165–1174, doi:10.1016/j.acra.2024.10.012 (`hunter2025realworld`: real-world pneumothorax AI sensitivity 0.60 overall vs. 0.89 for moderate/large cases) for subtle radiographic features, and Lambert et al. (`lambert2024trustworthy`) for Monte Carlo Dropout variance.
 >
-> 16 of the 39 cited references (41%) were published in 2022–2026. `tests/unit/test_bibliography.py` checks placeholder removal, citation resolution, the verified DOIs, and the recent-reference share.
+> 16 of the 39 cited references (41%) were published in 2022–2026. `tests/unit/test_bibliography.py` checks placeholder removal, citation resolution, the verified DOIs, the recent-reference share, and a clean LaTeX build; every DOI in `ref.bib` resolves and matches its title.
 
 ---
 

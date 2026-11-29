@@ -15,13 +15,15 @@ PAPER_DIR = REPO_ROOT / "paper" / "mdpi" / "track_a_no_rerun"
 BIB_PATH = PAPER_DIR / "ref.bib"
 MANUSCRIPTS = [PAPER_DIR / "manuscript_clean.tex", PAPER_DIR / "manuscript_highlighted.tex"]
 
-# Placeholder entries flagged by the co-author reference audit: no scholarly record exists for them.
+# Placeholder entries with no scholarly record: five from the co-author reference audit, plus
+# graham2023uncertainty, whose DOI resolves to an unrelated article (scripts/verify_references.py).
 FLAGGED_PLACEHOLDER_KEYS = {
     "sharma2025mobilenetv2",
     "chen2026efficientnet",
     "patel2025vision",
     "gupta2026calibrated",
     "jmir2026luana",
+    "graham2023uncertainty",
 }
 
 _ENTRY_RE = re.compile(r"@(\w+)\s*\{\s*([^,\s]+)\s*,(.*?)\n\}", re.S)
@@ -76,6 +78,7 @@ AUDITED_REPLACEMENTS = {
     "yao2025evax": ("10.1038/s41746-025-02032-z", "2025"),
     "awasthi2025collaborative": ("10.1148/ryai.240277", "2025"),
     "lambert2024trustworthy": ("10.1016/j.artmed.2024.102830", "2024"),
+    "hunter2025realworld": ("10.1016/j.acra.2024.10.012", "2025"),
 }
 
 
