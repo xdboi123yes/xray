@@ -4,10 +4,30 @@
 
 **Blocked by:** 01: Clone repository, archive full-stack application, and prune to research-only layout
 
-**Status:** open
+**Status:** claimed
 
-- [ ] All five flagged placeholder entries are removed completely from the bibliography and manuscript text.
-- [ ] Each replacement citation is a real, peer-reviewed 2024–2026 publication with a verified DOI, accurate authors, title, venue, volume/pages, and year.
-- [ ] Every in-text citation maps cleanly to its replacement bibliography key and fits the surrounding scholarly claim accurately.
+- [x] All five flagged placeholder entries are removed completely from the bibliography and manuscript text.
+- [x] Each replacement citation is a real, peer-reviewed 2024–2026 publication with a verified DOI, accurate authors, title, venue, volume/pages, and year.
+- [x] Every in-text citation maps cleanly to its replacement bibliography key and fits the surrounding scholarly claim accurately.
 - [ ] The bibliography preserves >40% references published within the last five years and compiles with zero undefined citation warnings.
-- [ ] The internal co-author reference-audit warning is resolved and documented.
+- [x] The internal co-author reference-audit warning is resolved and documented.
+
+## Comments
+
+**2026-11-29 — audit and replacement.** None of the five flagged entries has a Crossref or Europe PMC record, so all five were confirmed as placeholders and removed. Each replacement's DOI resolves at doi.org; authors, venue, volume, article number, and year come from its Crossref record, and its abstract (via Europe PMC) was checked against the citing sentence.
+
+| Removed key | Replacement key | DOI |
+|---|---|---|
+| `sharma2025mobilenetv2` | `aladhaileh2025dlaad` | 10.3389/fmed.2024.1511389 |
+| `chen2026efficientnet` | `ucan2025efficientnet` | 10.7717/peerj-cs.2968 |
+| `patel2025vision` | `yao2025evax` | 10.1038/s41746-025-02032-z |
+| `gupta2026calibrated` (Introduction) | `awasthi2025collaborative` | 10.1148/ryai.240277 |
+| `gupta2026calibrated` (Related Work) | `lambert2024trustworthy` | 10.1016/j.artmed.2024.102830 |
+| `jmir2026luana` | none (never cited in the text) | — |
+
+`gupta2026calibrated` backed two different claims, so each use got its own source. Both sentences were reworded under `\rev{}` to match what the cited work actually reports. The recent-reference share (2022–2026) among cited works rose from 15/38 (39.5%, already below the 40% target) to 16/39 (41.0%). The same bibliography serves Track A and the Track B baseline (ticket 09).
+
+`tests/unit/test_bibliography.py` checks placeholder removal, that every `\cite` resolves (by text and by a BibTeX probe with `mdpi.bst`), the pinned DOIs and years, and the recent share. The full `latexmk` build test skips locally because the TinyTeX install lacks 21 packages the MDPI class needs (`lineno`, `soul`, `cleveref`, `microtype`, …). The "compiles with zero undefined citation warnings" box stays unchecked until that build runs.
+
+Out of scope, noted for ticket 09: `baur2025benchmarking` and `aperstein2025multipathology` cite arXiv preprints without DOIs, `penso2025conformal` (MICCAI 2025) has no DOI, and `Cristea2026` is marked "Ongoing publication".
+

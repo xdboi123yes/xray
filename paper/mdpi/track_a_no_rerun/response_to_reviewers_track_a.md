@@ -8,7 +8,15 @@
 
 > **Internal Note for Co-Authors (Prof. László Barna Iantovics & Prof. Henning Müller):**  
 > This document provides a complete, honest, point-by-point response aligned with **Track A** (`paper/mdpi/track_a_no_rerun/manuscript_clean.tex` and `manuscript_highlighted.tex`, revisions highlighted in blue). Passages marked **`[TRACK B UPGRADE]`** indicate where our updated Colab Pro GPU pipeline (`notebooks/xray_colab_produce_all.ipynb`) produces strictly patient-disjoint retrained metrics, 10-seed order-sensitivity tables, 15-bin reliability plots, patient-clustered bootstrap 95% CIs, expanded CheXpert zero-shot evaluation, and CUDA-synchronized per-stage GPU timings—if we choose to submit the retrained Track B version after the Colab run finishes.  
-> **Reference audit flag for co-authors:** Please double-check five bibliography entries in `ref.bib` (`sharma2025mobilenetv2`, `chen2026efficientnet`, `patel2025vision`, `gupta2026calibrated`, `jmir2026luana`) to verify their exact DOIs/publication records before final submission.
+> **Reference audit (resolved, 2026-11-29):** The five flagged `ref.bib` entries (`sharma2025mobilenetv2`, `chen2026efficientnet`, `patel2025vision`, `gupta2026calibrated`, `jmir2026luana`) had no matching Crossref or Europe PMC record and were removed. Each in-text use now cites a real, DOI-verified peer-reviewed work whose content matches the claim:
+> - MobileNetV2 for chest X-ray classification → Al-Adhaileh et al., *Front. Med.* 2025, 11, 1511389, doi:10.3389/fmed.2024.1511389 (`aladhaileh2025dlaad`).
+> - EfficientNet(-B4) for multi-label chest X-ray diagnosis → Ucan et al., *PeerJ Comput. Sci.* 2025, 11, e2968, doi:10.7717/peerj-cs.2968 (`ucan2025efficientnet`; ChestX-Ray14, EfficientNet-B0–B7).
+> - ViT-based chest radiograph foundation model → Yao et al. (EVA-X), *npj Digit. Med.* 2025, 8, 678, doi:10.1038/s41746-025-02032-z (`yao2025evax`).
+> - Selective triage / referral to clinicians (Introduction) → Awasthi et al., *Radiol. Artif. Intell.* 2025, 7, e240277, doi:10.1148/ryai.240277 (`awasthi2025collaborative`); the phrase now reads "human–AI collaborative referral systems" to match the cited work.
+> - Uncertainty-guided clinical workflows (Related Work) → Lambert et al., *Artif. Intell. Med.* 2024, 150, 102830, doi:10.1016/j.artmed.2024.102830 (`lambert2024trustworthy`); the phrase now reads "Recent reviews of trustworthy clinical AI".
+> - `jmir2026luana` was never cited in the text, so it was dropped without a replacement.
+>
+> 16 of the 39 cited references (41%) were published in 2022–2026. `tests/unit/test_bibliography.py` checks placeholder removal, citation resolution, the verified DOIs, and the recent-reference share.
 
 ---
 
