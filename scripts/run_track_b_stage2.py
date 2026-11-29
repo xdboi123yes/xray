@@ -9,6 +9,7 @@ so Stage 2 can never silently evaluate a retrained or corrupted model.
 Usage (from the repo root)::
 
     python -m scripts.run_track_b_stage2 [--drive-sync-dir DIR] [--chexpert-cache-dir DIR]
+    python -m scripts.run_track_b_stage2 --rerun eval_A14 eval_A14b [--drive-sync-dir DIR]
 """
 
 from __future__ import annotations
@@ -248,7 +249,8 @@ def build_stage2_plan(
             "thesis_figures",
             (*py, "scripts/build_thesis_figures.py"),
             inputs=("outputs/results/ablation.json", "outputs/results/A13_Tiered_ArkPlus.json",
-                    "outputs/results/A14_CheXpert_ZeroShot.json"),
+                    "outputs/results/A14_CheXpert_ZeroShot.json",
+                    "outputs/results/A14b_CheXpert_Large_ZeroShot.json"),
             outputs=(),
         ),
         Step(
@@ -271,6 +273,31 @@ def build_stage2_plan(
         )
     )
     return steps
+
+
+def build_rerun_plan(plan: list[Step], names: list[str]) -> list[Step]:
+    """The named steps plus every later step that consumes their outputs, in plan order.
+
+    Used to refresh part of a finished run (e.g. ``eval_A14 eval_A14b`` after an evaluator fix)
+    without re-running the rest: the ablation table, figures, and provenance gate rebuild on top.
+    """
+    known = {s.name for s in plan}
+    unknown = [n for n in names if n not in known]
+    if unknown:
+        raise ValueError(f"unknown Stage 2 steps: {unknown}")
+    selected: list[Step] = []
+    dirty: set[str] = set()
+    for step in plan:
+        if step.name in names or dirty.intersection(step.inputs):
+            selected.append(step)
+            dirty.update(step.outputs)
+    return selected
+
+
+def forget_completions(state: dict[str, Any], steps: list[Step]) -> None:
+    """Drop the completion records of ``steps`` so the runner executes them again."""
+    for step in steps:
+        state.get("completed", {}).pop(step.name, None)
 
 
 def build_smoke_plan(plan: list[Step], n_images: int) -> list[Step]:
@@ -447,6 +474,9 @@ def main() -> None:
     parser.add_argument("--smoke", type=int, default=None, metavar="N",
                         help="Rehearse calibration + every evaluation on N images, report NaNs and "
                              "extrapolated runtimes, then discard the subsampled outputs.")
+    parser.add_argument("--rerun", nargs="+", default=None, metavar="STEP",
+                        help="Re-run these steps of a finished run plus every step built from their "
+                             "outputs (e.g. --rerun eval_A14 eval_A14b); other results stay as they are.")
     parser.add_argument("--skip-stage1-check", action="store_true",
                         help="Do not verify Stage 1 checkpoint hashes (never for paper runs).")
     args = parser.parse_args()
@@ -468,6 +498,12 @@ def main() -> None:
     )
     if args.smoke is not None:
         sys.exit(0 if run_smoke(build_smoke_plan(plan, args.smoke), root, args.smoke)["green"] else 1)
+    if args.rerun:
+        plan = build_rerun_plan(plan, args.rerun)
+        state = _load_state(root)
+        forget_completions(state, plan)
+        _save_state(root, state)
+        print(f"[stage2] RERUN {' '.join(s.name for s in plan)}", flush=True)
     sys.exit(run(plan, root, args.drive_sync_dir))
 
 

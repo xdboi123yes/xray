@@ -2,7 +2,7 @@
 
 **What to build:** Rewrite the public repository overview into a paper-first reproducibility guide (system summary, dataset preparation instructions, exact table/figure reproduction commands, L4 hardware/timing summary, weight download/verification instructions, and citation BibTeX), verify SHA-256 and git-commit parity between the provenance manifest and release assets, merge the peer-review branch into the default branch, create the v1.0-mdpi-rev1 GitHub Release attaching trained Track B model weights, frozen library versions, and SHA-256 checksums, and confirm public download links match the manuscript's Data Availability Statement.
 
-**Blocked by:** 07: Execute Track B calibration, full ablation/revision analyses, CheXpert, and L4 latency benchmarks; 09: Update MDPI Track B manuscript (clean & highlighted), figures, and point-by-point response letter
+**Blocked by:** 07: Execute Track B calibration, full ablation/revision analyses, CheXpert, and L4 latency benchmarks; 09: Update MDPI Track B manuscript (clean & highlighted), figures, and point-by-point response letter; 11: Re-run A14/A14b with the validation temperature and refresh the Track B manuscript
 
 **Status:** open
 

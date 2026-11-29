@@ -11,7 +11,9 @@ import pytest
 
 from scripts.run_track_b_stage2 import (
     STAGE1_INPUTS,
+    build_rerun_plan,
     build_stage2_plan,
+    forget_completions,
     pending_steps,
     verify_stage1_inputs,
 )
@@ -200,3 +202,42 @@ def test_smoke_refuses_to_run_over_a_real_stage2_run(tmp_path: Path):
     (tmp_path / STATE_PATH).write_text(json.dumps({"completed": {"calibrate_temperature": {}}}))
     with pytest.raises(SystemExit, match="real Stage 2"):
         run_smoke([], root=tmp_path, n_images=10)
+
+
+def _complete_everything(plan, root: Path) -> dict:
+    for step in plan:
+        for out in step.outputs:
+            (root / out).parent.mkdir(parents=True, exist_ok=True)
+            (root / out).write_text("x")
+    return {"completed": {step.name: {"seconds": 1.0} for step in plan}}
+
+
+def test_chexpert_rerun_plan_reruns_a14_a14b_and_everything_built_from_them():
+    plan = build_stage2_plan(python="python")
+
+    rerun = build_rerun_plan(plan, ["eval_A14", "eval_A14b"])
+
+    assert _names(rerun) == [
+        "eval_A14",
+        "eval_A14b",
+        "ablation_json",
+        "thesis_figures",
+        "provenance_gate",
+    ]
+
+
+def test_rerun_plan_rejects_an_unknown_step():
+    with pytest.raises(ValueError, match="eval_A99"):
+        build_rerun_plan(build_stage2_plan(python="python"), ["eval_A99"])
+
+
+def test_forgetting_rerun_steps_keeps_every_other_completed_step(tmp_path: Path):
+    plan = build_stage2_plan(python="python")
+    state = _complete_everything(plan, tmp_path)
+    rerun = build_rerun_plan(plan, ["eval_A14", "eval_A14b"])
+
+    forget_completions(state, rerun)
+
+    assert pending_steps(rerun, root=tmp_path, state=state) == rerun
+    assert pending_steps(plan, root=tmp_path, state=state)[0].name == "eval_A14"
+    assert "eval_A13" in state["completed"] and "benchmark_latency" in state["completed"]
