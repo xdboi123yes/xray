@@ -1,0 +1,32 @@
+{
+  "run_name": "A8_NoSynthetic",
+  "ablation_id": "A8",
+  "mode": "tiered",
+  "tier2_backbone": "efficientnet_b4",
+  "dataset": "nih",
+  "dynamic_threshold": true,
+  "weights_used": "outputs/models/A8_NoSynthetic/best_model.pth",
+  "temperature_val_fitted": 1.0,
+  "percent_tier2": 43.93814432989691,
+  "avg_inference_time_ms": 107.98108700624446,
+  "flagged_for_review_rate": 0.0010309278350515464,
+  "mean_epistemic_var": 0.0011403104086854996,
+  "mean_tta_var": 0.018179507008628977,
+  "metrics": {
+    "accuracy": 0.8612371134020619,
+    "auc_roc": 0.9194650562836189,
+    "sensitivity": 0.8333333333333334,
+    "specificity": 0.8677517802644964,
+    "f1": 0.6945074897866546,
+    "precision": 0.5953307392996109,
+    "mcc": 0.6223253756365109,
+    "ece": 0.048017976655628236,
+    "ece_class0": 0.09212319281621079,
+    "ece_class1": 0.09212319281621079,
+    "classwise_ece": 0.09212319281621079,
+    "brier": 0.10509479465632567,
+    "nll": 0.36830463168354116,
+    "calibration_slope": 0.6184198254021763,
+    "calibration_intercept": -1.2041833101012611
+  }
+}

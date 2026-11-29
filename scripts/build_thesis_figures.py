@@ -104,7 +104,7 @@ def build_ablation_overview() -> None:
     fig.text(
         0.5,
         0.01,
-        "Evaluated on the NIH ChestX-Ray14 test set except A14 (zero-shot CheXpert). Highlighted bar marks highest AUC.",
+        "Evaluated on the NIH ChestX-Ray14 test set except A14 and A14b (zero-shot CheXpert). Highlighted bar marks highest AUC.",
         ha="center",
         fontsize=11.5,
         color="#334155",
@@ -115,43 +115,42 @@ def build_ablation_overview() -> None:
 
 
 def build_cross_dataset_figure() -> None:
-    """Grouped bars comparing the proposed system on NIH (A13) vs CheXpert (A14)."""
-    nih = json.loads((RESULTS_DIR / "A13_Tiered_ArkPlus.json").read_text())["metrics"]
-    chex = json.loads((RESULTS_DIR / "A14_CheXpert_ZeroShot.json").read_text())["metrics"]
-
+    """Grouped bars comparing the proposed system on NIH (A13) vs both CheXpert cohorts (A14, A14b)."""
+    cohorts = [
+        ("A13_Tiered_ArkPlus.json", "NIH test (in-domain, A13)", ACCENT),
+        ("A14_CheXpert_ZeroShot.json", "CheXpert valid (zero-shot, A14, n=202)", MUTED),
+        ("A14b_CheXpert_Large_ZeroShot.json", "CheXpert expanded (zero-shot, A14b, n=4,000)", "#475569"),
+    ]
     keys = ["auc_roc", "accuracy", "sensitivity", "specificity", "f1"]
     labels = ["AUC", "Accuracy", "Sensitivity", "Specificity", "F1"]
-    nih_vals = [nih[k] for k in keys]
-    chex_vals = [chex[k] for k in keys]
 
     x = range(len(keys))
-    width = 0.38
-    fig, ax = plt.subplots(figsize=(10, 6))
-    bars1 = ax.bar([i - width / 2 for i in x], nih_vals, width, label="NIH (in-domain, A13)", color=ACCENT)
-    bars2 = ax.bar(
-        [i + width / 2 for i in x], chex_vals, width,
-        label="CheXpert (zero-shot, A14)", color=MUTED,
-    )
-
-    ax.set_ylim(0, 1.20)
-    ax.set_ylabel("Score", fontsize=12, fontweight="bold")
-    ax.set_title("Cross-dataset generalization of the proposed tiered system",
-                 fontsize=14, fontweight="bold", pad=12)
-    ax.set_xticks(list(x))
-    ax.set_xticklabels(labels, fontsize=11, fontweight="bold")
-    ax.tick_params(axis='y', labelsize=10)
-    ax.legend(frameon=True, fontsize=11)
-    for bars in (bars1, bars2):
+    width = 0.27
+    fig, ax = plt.subplots(figsize=(11, 6))
+    for offset, (fname, label, color) in zip((-width, 0.0, width), cohorts, strict=True):
+        metrics = json.loads((RESULTS_DIR / fname).read_text())["metrics"]
+        bars = ax.bar([i + offset for i in x], [metrics[k] for k in keys], width, label=label, color=color)
         for b in bars:
             ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 0.015, f"{b.get_height():.3f}",
-                    ha="center", va="bottom", fontsize=9.5, fontweight="bold")
+                    ha="center", va="bottom", fontsize=10, fontweight="bold")
+
+    ax.set_ylim(0, 1.20)
+    ax.set_ylabel("Score", fontsize=13, fontweight="bold")
+    ax.set_title("Cross-dataset generalization of the proposed tiered system",
+                 fontsize=15, fontweight="bold", pad=12)
+    ax.set_xticks(list(x))
+    ax.set_xticklabels(labels, fontsize=12, fontweight="bold")
+    ax.tick_params(axis="y", labelsize=11)
+    ax.legend(frameon=True, fontsize=11, loc="upper right")
     fig.text(
         0.5,
         0.01,
-        "A14 is the full CheXpert validation frontal cohort (202 images, ~3.5% prevalence), evaluated zero-shot at a fixed 0.5 threshold.\nThe collapse in specificity and accuracy reflects the prevalence/threshold shift; AUC is the threshold-free metric.",
+        "Both CheXpert cohorts are evaluated zero-shot at the fixed in-domain 0.5 threshold "
+        "(A14: 7 positives, 3.5% prevalence; A14b: 800 positives, 20% prevalence).\n"
+        "Specificity and accuracy fall under prevalence and acquisition shift; AUC is the threshold-free metric.",
         ha="center",
         va="bottom",
-        fontsize=9.5,
+        fontsize=10,
         color="#334155",
     )
 

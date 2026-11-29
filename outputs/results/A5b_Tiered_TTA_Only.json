@@ -1,0 +1,32 @@
+{
+  "run_name": "A5b_Tiered_TTA_Only",
+  "ablation_id": "A5b",
+  "mode": "tiered",
+  "tier2_backbone": "efficientnet_b4",
+  "dataset": "nih",
+  "dynamic_threshold": true,
+  "weights_used": "outputs/models/best_tier2_efficientnet.pth",
+  "temperature_val_fitted": 1.0,
+  "percent_tier2": 43.93814432989691,
+  "avg_inference_time_ms": 106.84345441995208,
+  "flagged_for_review_rate": 0.00288659793814433,
+  "mean_epistemic_var": 0.001580127208781682,
+  "mean_tta_var": 0.021100308169643932,
+  "metrics": {
+    "accuracy": 0.8527835051546392,
+    "auc_roc": 0.9131482478828539,
+    "sensitivity": 0.8017429193899782,
+    "specificity": 0.8646998982706002,
+    "f1": 0.6733760292772186,
+    "precision": 0.580441640378549,
+    "mcc": 0.5941123352798858,
+    "ece": 0.04961751737500664,
+    "ece_class0": 0.09188113981960287,
+    "ece_class1": 0.09188113981960283,
+    "classwise_ece": 0.09188113981960286,
+    "brier": 0.1090658202043768,
+    "nll": 0.3800945219464537,
+    "calibration_slope": 0.5984892393582047,
+    "calibration_intercept": -1.1923953769766433
+  }
+}

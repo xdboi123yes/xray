@@ -1,0 +1,22 @@
+{
+  "protocol": "patient-disjoint-v1",
+  "backbone": "efficientnet_b4",
+  "temperature_split": "val",
+  "conformal_split": "calibration",
+  "temperature_before_conformal": true,
+  "split": "calibration",
+  "n_samples": 1469,
+  "q_hat": 0.7805445194244385,
+  "alpha": 0.050000000000000044,
+  "target_coverage": 0.95,
+  "temperature": 1.5755811929702759,
+  "marginal_coverage": 0.9516678012253234,
+  "coverage_class0": 0.9629032258064516,
+  "coverage_class1": 0.8908296943231441,
+  "n_class0": 1240,
+  "n_class1": 229,
+  "avg_set_size": 1.2083049693669163,
+  "singleton_rate": 0.7916950306330838,
+  "two_class_abstention_rate": 0.20830496936691628,
+  "empty_fallback_rate": 0.0
+}

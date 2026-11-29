@@ -72,6 +72,7 @@ paper/mdpi/**/*.fls
 paper/mdpi/**/*.out
 paper/mdpi/**/*-eps-converted-to.pdf
 paper/mdpi/track_a_no_rerun/manuscript_*.pdf
+paper/mdpi/track_b_rerun/manuscript_*.pdf
 
 # ──────────────────────────────────────────────────────────────────
 # Data — NEVER push (45+ GB NIH dataset)
@@ -94,6 +95,18 @@ outputs/*
 !outputs/results/
 outputs/results/*
 !outputs/results/ablation.json
+# Verified Track B evidence the manuscript reports (tests/unit/test_track_b_manuscript.py).
+# Per-image prediction CSVs stay local: they carry NIH patient metadata.
+!outputs/results/A*.json
+!outputs/results/benchmark_latency.json
+!outputs/results/calibration_summary.json
+!outputs/results/conformal_calibration_summary.json
+!outputs/results/dataset_audit.json
+!outputs/results/order_sensitivity.json
+!outputs/results/synthetic_audit.json
+!outputs/results/clinical_threshold_sweep.csv
+!outputs/results/routing_grid_val.csv
+!outputs/results/statistical_comparison.csv
 *.pth
 *.pt
 *.onnx

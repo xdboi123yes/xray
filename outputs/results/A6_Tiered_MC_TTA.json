@@ -1,0 +1,32 @@
+{
+  "run_name": "A6_Tiered_MC_TTA",
+  "ablation_id": "A6",
+  "mode": "tiered",
+  "tier2_backbone": "efficientnet_b4",
+  "dataset": "nih",
+  "dynamic_threshold": true,
+  "weights_used": "outputs/models/best_tier2_efficientnet.pth",
+  "temperature_val_fitted": 1.0,
+  "percent_tier2": 43.93814432989691,
+  "avg_inference_time_ms": 106.89441582591263,
+  "flagged_for_review_rate": 0.002474226804123711,
+  "mean_epistemic_var": 0.0015752576549785493,
+  "mean_tta_var": 0.021420144214867057,
+  "metrics": {
+    "accuracy": 0.8560824742268042,
+    "auc_roc": 0.913444127509713,
+    "sensitivity": 0.8082788671023965,
+    "specificity": 0.8672431332655137,
+    "f1": 0.6801099908340972,
+    "precision": 0.5870253164556962,
+    "mcc": 0.6028217498008598,
+    "ece": 0.046085130726163534,
+    "ece_class0": 0.09159470125549536,
+    "ece_class1": 0.0915947012554954,
+    "classwise_ece": 0.09159470125549538,
+    "brier": 0.10880297532890029,
+    "nll": 0.3789540466767697,
+    "calibration_slope": 0.5997862518723011,
+    "calibration_intercept": -1.1905323177088156
+  }
+}

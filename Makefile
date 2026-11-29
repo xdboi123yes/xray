@@ -3,7 +3,7 @@
 # Prefer the repo virtualenv so targets work without activating it.
 BIN ?= $(if $(wildcard .venv/bin/python),.venv/bin/,)
 PYTHON ?= $(BIN)python
-PAPER_DIR := paper/mdpi/track_a_no_rerun
+PAPER_DIRS := paper/mdpi/track_a_no_rerun paper/mdpi/track_b_rerun
 
 # --- Setup ---
 install:           ## Install runtime deps and editable tcrp package
@@ -91,8 +91,10 @@ paper-deps:        ## Install TeX Live packages for the MDPI manuscripts (needs 
 	tlmgr install $$(grep -v '^#' paper/mdpi/texlive-packages.txt)
 	@command -v gs >/dev/null || { echo "Ghostscript (gs) not found: brew install ghostscript, or apt-get install ghostscript"; exit 1; }
 
-paper:             ## Build manuscript_clean.pdf and manuscript_highlighted.pdf
-	cd $(PAPER_DIR) && latexmk -pdf -interaction=nonstopmode -halt-on-error manuscript_clean.tex manuscript_highlighted.tex
+paper:             ## Build clean and highlighted manuscripts for Track A (fallback) and Track B (rerun)
+	for dir in $(PAPER_DIRS); do \
+	  (cd $$dir && latexmk -pdf -interaction=nonstopmode -halt-on-error manuscript_clean.tex manuscript_highlighted.tex) || exit 1; \
+	done
 
 clean:            ## Remove caches
 	find . -type d -name __pycache__ -exec rm -rf {} +

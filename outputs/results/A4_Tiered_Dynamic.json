@@ -1,0 +1,32 @@
+{
+  "run_name": "A4_Tiered_Dynamic",
+  "ablation_id": "A4",
+  "mode": "tiered",
+  "tier2_backbone": "efficientnet_b4",
+  "dataset": "nih",
+  "dynamic_threshold": true,
+  "weights_used": "outputs/models/best_tier2_efficientnet.pth",
+  "temperature_val_fitted": 1.0,
+  "percent_tier2": 43.93814432989691,
+  "avg_inference_time_ms": 107.22265607302951,
+  "flagged_for_review_rate": 0.002061855670103093,
+  "mean_epistemic_var": 0.0015658069948222134,
+  "mean_tta_var": 0.020856023840711408,
+  "metrics": {
+    "accuracy": 0.8579381443298969,
+    "auc_roc": 0.914741509806138,
+    "sensitivity": 0.8050108932461874,
+    "specificity": 0.87029501525941,
+    "f1": 0.6820489155514536,
+    "precision": 0.5916733386709367,
+    "mcc": 0.6049728222082877,
+    "ece": 0.04641942349817828,
+    "ece_class0": 0.09233669918924994,
+    "ece_class1": 0.09233669918924993,
+    "classwise_ece": 0.09233669918924994,
+    "brier": 0.10782255736678581,
+    "nll": 0.37715213382330925,
+    "calibration_slope": 0.6032579416439068,
+    "calibration_intercept": -1.198077225627783
+  }
+}

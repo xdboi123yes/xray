@@ -84,4 +84,4 @@ jobs:
         run: |
           pip install pytest
           # --noconftest: tests/conftest.py imports torch, which this job does not need.
-          pytest --noconftest tests/unit/test_bibliography.py -v
+          pytest --noconftest tests/unit/test_bibliography.py tests/unit/test_track_b_manuscript.py -v

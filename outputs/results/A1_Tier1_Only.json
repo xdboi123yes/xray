@@ -1,0 +1,27 @@
+{
+  "run_name": "A1_Tier1_Only",
+  "ablation_id": "A1",
+  "mode": "single_tier1",
+  "tier2_backbone": "mobilenet_v2",
+  "dataset": "nih",
+  "dynamic_threshold": false,
+  "weights_used": "outputs/models/best_tier1_mobilenet.pth",
+  "avg_inference_time_ms": 4.1495545869021075,
+  "metrics": {
+    "accuracy": 0.8472164948453609,
+    "auc_roc": 0.9200277262481797,
+    "sensitivity": 0.8485838779956427,
+    "specificity": 0.8468972533062055,
+    "f1": 0.6776859504132231,
+    "precision": 0.5640839971035482,
+    "mcc": 0.6036906615933703,
+    "ece": 0.05255289098649566,
+    "ece_class0": 0.11977444910513098,
+    "ece_class1": 0.11977444910513103,
+    "classwise_ece": 0.119774449105131,
+    "brier": 0.11625128460277004,
+    "nll": 0.3990807549637539,
+    "calibration_slope": 0.652492250311785,
+    "calibration_intercept": -1.4236397333278525
+  }
+}
