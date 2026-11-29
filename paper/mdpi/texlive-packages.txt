@@ -1,0 +1,36 @@
+# TeX Live packages the MDPI manuscripts need on top of the TinyTeX bundle (TinyTeX-1).
+# Derived from the files a working build reads (latexmk -recorder) minus what TinyTeX-1 ships.
+# Install with `make paper-deps`. The build also needs Ghostscript (`gs`) to convert the .eps logos.
+alphalph
+caption
+changepage
+cleveref
+colortbl
+enotez
+enumitem
+fancyhdr
+frankenstein
+grfext
+koma-script
+lastpage
+lineno
+marginfix
+marginnote
+mathpazo
+microtype
+multirow
+newfloat
+palatino
+pbox
+pgf
+ragged2e
+seqsplit
+setspace
+soul
+subfig
+tabto-ltx
+titlesec
+tocloft
+translations
+was
+xstring

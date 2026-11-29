@@ -9,3 +9,7 @@ Scripts under `scripts/` that produce paper evidence exit non-zero when an input
 ## Parameters come from the recorded artifact
 
 Experiment parameters (generation strength, escalation rate, thresholds, pass counts) are read from the artifact that recorded them (`synthetic_generation_summary.json`, a result JSON, `tier1_mobilenet_threshold.json`) or passed explicitly by `scripts/run_track_b_stage2.py`. Flag a literal or CLI default that restates a measured value: it silently diverges when the experiment changes.
+
+## Citations match their source
+
+For every added or changed `\cite` in `paper/`, the ticket's audit record names the cited work and its DOI, and the citing sentence claims only what that work's abstract supports. Flag a citation whose sentence overstates the source (a review cited as an empirical result, a sepsis study cited for chest radiographs) or a bib entry no audit record covers. `python -m scripts.verify_references doi <DOI>` prints the record and abstract to check against.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -109,6 +110,24 @@ def test_more_than_forty_percent_of_cited_references_are_from_the_last_five_year
 
 # gs converts the MDPI class's .eps logos to PDF during the build.
 _LATEX_TOOLS = ("latexmk", "pdflatex", "bibtex", "gs")
+# CI sets this so a missing toolchain fails the build job instead of skipping silently.
+_REQUIRE_BUILD_ENV = "TCRP_REQUIRE_PAPER_BUILD"
+# Outputs of `make paper`; copying them would let latexmk reuse a stale build.
+_BUILD_ARTEFACTS = shutil.ignore_patterns(
+    "*.aux", "*.bbl", "*.blg", "*.fdb_latexmk", "*.fls", "*.log", "*.out", "manuscript_*.pdf"
+)
+
+
+def _skip_unless_required(reason: str) -> None:
+    if os.environ.get(_REQUIRE_BUILD_ENV):
+        pytest.fail(f"{_REQUIRE_BUILD_ENV} is set but {reason}")
+    pytest.skip(reason)
+
+
+def _copy_paper(destination: Path) -> None:
+    shutil.copytree(PAPER_DIR, destination, ignore=_BUILD_ARTEFACTS, dirs_exist_ok=True)
+
+
 _MDPI_CLASS = PAPER_DIR / "Definitions" / "mdpi.cls"
 _PACKAGE_RE = re.compile(r"\\(?:RequirePackage|usepackage)(?:\[[^\]]*\])?\{([^}]*)\}")
 
@@ -132,12 +151,13 @@ def _missing_latex_packages() -> list[str]:
     return sorted(name for name in names if f"/{name}.sty" not in found)
 
 
-@pytest.mark.skipif(shutil.which("bibtex") is None, reason="bibtex not installed")
 @pytest.mark.parametrize("manuscript", MANUSCRIPTS, ids=lambda p: p.name)
 def test_bibtex_resolves_every_citation_with_the_mdpi_style(
     manuscript: Path, tmp_path: Path
 ) -> None:
-    shutil.copytree(PAPER_DIR, tmp_path, dirs_exist_ok=True)
+    if shutil.which("bibtex") is None:
+        _skip_unless_required("bibtex is not installed")
+    _copy_paper(tmp_path)
     citations = "".join(f"\\citation{{{key}}}\n" for key in sorted(_cited_keys(manuscript)))
     (tmp_path / "probe.aux").write_text(
         citations + "\\bibstyle{Definitions/mdpi}\n\\bibdata{ref}\n", encoding="utf-8"
@@ -149,18 +169,17 @@ def test_bibtex_resolves_every_citation_with_the_mdpi_style(
     assert "Warning--" not in result.stdout
 
 
-@pytest.mark.skipif(
-    any(shutil.which(tool) is None for tool in _LATEX_TOOLS),
-    reason="LaTeX toolchain or Ghostscript not installed",
-)
 @pytest.mark.parametrize("manuscript", MANUSCRIPTS, ids=lambda p: p.name)
 def test_manuscript_compiles_with_no_undefined_citations_or_references(
     manuscript: Path, tmp_path: Path
 ) -> None:
+    missing_tools = [tool for tool in _LATEX_TOOLS if shutil.which(tool) is None]
+    if missing_tools:
+        _skip_unless_required(f"build tools are missing: {' '.join(missing_tools)}")
     missing = _missing_latex_packages()
     if missing:
-        pytest.skip(f"TeX packages missing for the MDPI class: {' '.join(missing)}")
-    shutil.copytree(PAPER_DIR, tmp_path, dirs_exist_ok=True)
+        _skip_unless_required(f"TeX packages missing for the MDPI class: {' '.join(missing)}")
+    _copy_paper(tmp_path)
     result = subprocess.run(
         ["latexmk", "-pdf", "-interaction=nonstopmode", "-halt-on-error", manuscript.name],
         cwd=tmp_path,

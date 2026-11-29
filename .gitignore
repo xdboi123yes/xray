@@ -62,6 +62,18 @@ logs/
 *.log
 
 # ──────────────────────────────────────────────────────────────────
+# LaTeX build artefacts (make paper)
+# ──────────────────────────────────────────────────────────────────
+paper/mdpi/**/*.aux
+paper/mdpi/**/*.bbl
+paper/mdpi/**/*.blg
+paper/mdpi/**/*.fdb_latexmk
+paper/mdpi/**/*.fls
+paper/mdpi/**/*.out
+paper/mdpi/**/*-eps-converted-to.pdf
+paper/mdpi/track_a_no_rerun/manuscript_*.pdf
+
+# ──────────────────────────────────────────────────────────────────
 # Data — NEVER push (45+ GB NIH dataset)
 # ──────────────────────────────────────────────────────────────────
 data/raw/

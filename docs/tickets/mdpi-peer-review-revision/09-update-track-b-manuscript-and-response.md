@@ -12,3 +12,10 @@
 - [ ] All Reviewer 1 remarks (English polish, symbol definitions, 74% empirical basis, validation routing optimization, CLAHE 224x224 rationale, Delta definition, enlarged Figure 2, complexity/timing) and Reviewer 2 Comments 1–15 are fully addressed with exact Track B evidence.
 - [ ] The point-by-point response letter contains zero remaining temporary upgrade placeholders and matches every manuscript edit and table/figure reference.
 - [ ] Track A remains preserved untouched as an emergency fallback package.
+
+## Comments
+
+**2026-11-29 — reference issues found after ticket 08.** `python -m scripts.verify_references bib paper/mdpi/track_a_no_rerun/ref.bib` reports:
+
+- `graham2023uncertainty` (cited twice in the Introduction): its DOI `10.1016/j.artmed.2023.102511` resolves to an unrelated article ("Midwifery learning and forecasting…"), and a Crossref title search finds no matching paper. Treat it as an unverified placeholder and replace it. `lambert2024trustworthy` (already in the bibliography, a review of uncertainty quantification for medical image analysis) fits both citing sentences.
+- Cited 2025–2026 entries without a DOI: `baur2025benchmarking` and `aperstein2025multipathology` (arXiv preprints; add `10.48550/arXiv.<id>` or a published version), `penso2025conformal` (MICCAI 2025), and `Cristea2026` (KES 2026, "Ongoing publication").

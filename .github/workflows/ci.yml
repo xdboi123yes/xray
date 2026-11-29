@@ -55,3 +55,33 @@ jobs:
       - name: Verify no raw print statements leak to production package
         run: |
           ! grep -rn "^\s*print(" src/tcrp/
+
+  manuscript-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up TinyTeX
+        uses: r-lib/actions/setup-tinytex@v2
+        env:
+          # Release paper/mdpi/texlive-packages.txt was derived against.
+          TINYTEX_VERSION: "2026.11"
+
+      - name: Install TeX packages and Ghostscript
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript
+          tlmgr install $(grep -v '^#' paper/mdpi/texlive-packages.txt)
+
+      - name: Build manuscripts and check citations
+        env:
+          TCRP_REQUIRE_PAPER_BUILD: "1"
+        run: |
+          pip install pytest
+          # --noconftest: tests/conftest.py imports torch, which this job does not need.
+          pytest --noconftest tests/unit/test_bibliography.py -v
