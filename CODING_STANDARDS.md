@@ -13,3 +13,7 @@ Experiment parameters (generation strength, escalation rate, thresholds, pass co
 ## Citations match their source
 
 For every added or changed `\cite` in `paper/`, the ticket's audit record names the cited work and its DOI, and the citing sentence claims only what that work's abstract supports. Flag a citation whose sentence overstates the source (a review cited as an empirical result, a sepsis study cited for chest radiographs) or a bib entry no audit record covers. `python -m scripts.verify_references doi <DOI>` prints the record and abstract to check against.
+
+## Manuscript numbers trace to an artifact
+
+For every added or changed number in `paper/mdpi/track_b_rerun/`, `tests/unit/test_track_b_manuscript.py` either checks it against the result file that produced it (scoped to its table row with `_row`/`_table`) or checks the inputs it is derived from (e.g. 56.1% = 100 − escalation rate). Flag a number with neither, and a caption or sentence that describes a result differently from its source record (routing, passes, raw vs. temperature-scaled probabilities; see `docs/reproducibility.md#track-b-result-sources`).

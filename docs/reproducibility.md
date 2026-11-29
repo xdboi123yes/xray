@@ -94,3 +94,20 @@ python scripts/build_thesis_figures.py    # -> thesis/figures/*.png
 
 Re-run both after any new evaluation so the thesis numbers track
 `outputs/results/ablation.json` exactly.
+
+## Track B result sources
+
+Scripts write a `source` record with every result: a `"source"` key inside JSON results, or a `<name>.source.json` sidecar beside CSV tables and figures. The record names the script, its inputs (with each input's own source record), the routing, the passes, and whether probabilities are raw or temperature-scaled. The Stage 2 artifacts in `outputs/results/` predate these records and are SHA-256-pinned by `outputs/provenance/rerun_manifest.json`, so their sources are recorded here instead of being written into the files:
+
+| Result | Produced from | Routing | Passes | Probabilities |
+|---|---|---|---|---|
+| `A1`–`A12`, `A15` JSON (`scripts/evaluate_ablation.py`) | `data/processed/test.csv`, row checkpoint | A3: static; A4–A9, A15: dynamic; τ₀ = 0.548 (Tier-1 validation Youden, `outputs/models/tier1_mobilenet_threshold.json`), W = 50, δ = 0.05 | per row: MC 20 and/or TTA 10 on escalated cases | Tier 1 raw; Tier 2 temperature-scaled only when the row uses conformal prediction (A7, A15) |
+| `A13` JSON (`scripts/evaluate_tiered.py`) | test split; Ark+ checkpoint | dynamic, as above | MC 20 × TTA 10 | Tier 2 temperature-scaled, T = 1.621 |
+| `A14`, `A14b` JSON (`scripts/evaluate_chexpert.py`) | CheXpert cohorts; Ark+ checkpoint, q̂ from `q_hat_ark_plus.pt` | dynamic, as above | MC 20 × TTA 10 | Tier 2 **raw**: the evaluator did not pass T_cal (fixed since; rerun to align with A13) |
+| `tiered_predictions*.csv`, `val_predictions*.csv` (`scripts/export_predictions.py`) | test / val split | static τ = 0.75 (15.7% escalation on test) | Tier 2 single pass | `tiered_prob`, `prob_uncal` raw; `prob_cal` temperature-scaled, T = 1.800 (Ark+) |
+| `statistical_comparison.csv` | `tiered_predictions.csv` + `tiered_predictions_efficientnet.csv` | as the predictions | single pass | raw (`tiered_prob`, `tier2_prob`) |
+| `calibration_summary.json`, `reliability_diagram_15bin.png` | `tiered_predictions.csv` (Ark+ cascade, not EfficientNet-B4) | static τ = 0.75 | single pass | before: `prob_uncal`; after: `prob_cal` |
+| `clinical_threshold_sweep.csv` | `tiered_predictions.csv` | static τ = 0.75 | single pass | thresholds apply to `prob_cal` (temperature-scaled) |
+| `routing_grid_val.csv` | `val_predictions.csv` (Ark+) | simulated per grid cell | single pass | raw |
+| `order_sensitivity.json` | `tiered_predictions.csv` | simulated dynamic, τ₀ = 0.75 | single pass | raw; `expected_single_pass_ms` uses Track A latencies (5.4 / 17.2 ms), not the L4 benchmark |
+| `conformal_calibration_summary.json` | `val.csv` → `calibration.csv`; EfficientNet-B4 | n/a | MC 20 × TTA 10 | T = 1.576 fitted on val, q̂ on calibration |

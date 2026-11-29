@@ -39,6 +39,47 @@ class ProvenanceVerificationResult:
     errors: tuple[str, ...] = ()
 
 
+SOURCE_SIDECAR_SUFFIX = ".source.json"
+
+
+def source_sidecar_path(result_path: str | Path) -> Path:
+    """Path of the ``<name>.source.json`` file describing how ``result_path`` was produced."""
+    path = Path(result_path)
+    return path.with_name(path.name + SOURCE_SIDECAR_SUFFIX)
+
+
+def read_source_sidecar(result_path: str | Path) -> dict[str, Any] | None:
+    """Return the source record written next to ``result_path``, or None when there is none."""
+    sidecar = source_sidecar_path(result_path)
+    if not sidecar.is_file():
+        return None
+    payload: dict[str, Any] = json.loads(sidecar.read_text(encoding="utf-8"))
+    return payload
+
+
+def result_source(
+    script: str, inputs: Iterable[str | Path], **settings: Any
+) -> dict[str, Any]:
+    """Describe how a result was produced: the script, its inputs, and the settings that shape it.
+
+    Each input carries its own source record (when one exists), so an analysis of a predictions
+    file states which backbone, routing, passes, and probability type those predictions used.
+    """
+    return {
+        "script": script,
+        "inputs": [{"path": str(path), "source": read_source_sidecar(path)} for path in inputs],
+        **settings,
+    }
+
+
+def write_source_sidecar(result_path: str | Path, source: dict[str, Any]) -> Path:
+    """Write ``source`` next to a result that cannot embed it (CSV tables, figures)."""
+    sidecar = source_sidecar_path(result_path)
+    sidecar.parent.mkdir(parents=True, exist_ok=True)
+    sidecar.write_text(json.dumps(source, indent=2) + "\n", encoding="utf-8")
+    return sidecar
+
+
 def compute_file_sha256(path: str | Path, chunk_bytes: int = 8 * 1024 * 1024) -> str:
     """Compute the lowercase hexadecimal SHA-256 digest of ``path``."""
     file_path = Path(path)

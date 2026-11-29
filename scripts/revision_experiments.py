@@ -32,6 +32,7 @@ from tcrp.evaluation.metrics import (
     negative_log_likelihood,
     reliability_bin_stats,
 )
+from tcrp.evaluation.provenance import result_source, write_source_sidecar
 
 
 def simulate_dynamic_routing(
@@ -178,6 +179,15 @@ def run_routing_grid(
     out_df = pd.DataFrame(rows)
     os.makedirs(os.path.dirname(output_csv) or ".", exist_ok=True)
     out_df.to_csv(output_csv, index=False)
+    write_source_sidecar(
+        output_csv,
+        result_source(
+            "scripts/revision_experiments.py",
+            [val_predictions_csv],
+            routing="deadband controller simulated over tier1_prob/tier2_prob for every grid cell",
+            decision_threshold=0.5,
+        ),
+    )
     print(f"Saved validation routing grid ({len(out_df)} configs) to {output_csv}")
     return out_df
 
@@ -259,6 +269,12 @@ def run_order_sensitivity(
         },
         "random_order_runs": perm_runs,
         "drift_stress_tests": stress_tests,
+        "source": result_source(
+            "scripts/revision_experiments.py",
+            [test_predictions_csv],
+            routing={"mode": "dynamic", "tau0": tau0, "window": window, "delta": delta},
+            latency_ms_assumed={"tier1": t1_ms, "tier2": t2_ms},
+        ),
     }
     os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
     with open(output_json, "w") as fh:
@@ -331,6 +347,10 @@ def run_threshold_sweep(
     out_df = pd.DataFrame(rows)
     os.makedirs(os.path.dirname(output_csv) or ".", exist_ok=True)
     out_df.to_csv(output_csv, index=False)
+    write_source_sidecar(
+        output_csv,
+        result_source("scripts/revision_experiments.py", [test_predictions_csv], probability_column=prob_col),
+    )
     print(f"Saved clinical threshold sweep to {output_csv}")
     return out_df
 
@@ -370,6 +390,12 @@ def run_calibration_report(
     report = {
         "before_temperature_scaling": _summarize(p_uncal),
         "after_temperature_scaling": _summarize(p_cal),
+        "source": result_source(
+            "scripts/revision_experiments.py",
+            [test_predictions_csv],
+            before_column="prob_uncal" if "prob_uncal" in df.columns else "tiered_prob",
+            after_column="prob_cal" if "prob_cal" in df.columns else "same as before (no prob_cal)",
+        ),
     }
     os.makedirs(os.path.dirname(output_json) or ".", exist_ok=True)
     with open(output_json, "w") as fh:
@@ -401,6 +427,7 @@ def run_calibration_report(
     fig.tight_layout(rect=(0, 0, 1, 0.94))
     os.makedirs(os.path.dirname(output_fig) or ".", exist_ok=True)
     fig.savefig(output_fig, dpi=300, bbox_inches="tight")
+    write_source_sidecar(output_fig, report["source"])
     plt.close(fig)
     print(f"Saved calibration summary to {output_json} and figure to {output_fig}")
     return report

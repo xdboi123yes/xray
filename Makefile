@@ -93,6 +93,8 @@ paper-deps:        ## Install TeX Live packages for the MDPI manuscripts (needs 
 
 paper:             ## Build clean and highlighted manuscripts for Track A (fallback) and Track B (rerun)
 	for dir in $(PAPER_DIRS); do \
+	  sed 's/^\\newcommand{\\rev}\[1\]{#1}$$/\\newcommand{\\rev}[1]{\\textcolor{blue}{#1}}/' \
+	    $$dir/manuscript_clean.tex > $$dir/manuscript_highlighted.tex || exit 1; \
 	  (cd $$dir && latexmk -pdf -interaction=nonstopmode -halt-on-error manuscript_clean.tex manuscript_highlighted.tex) || exit 1; \
 	done
 

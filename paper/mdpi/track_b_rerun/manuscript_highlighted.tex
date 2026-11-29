@@ -211,7 +211,7 @@ On escalated cases, uncertainty is estimated on the selected Tier-2 backbone wit
 
 \subsection{Post-Hoc Calibration and Split Conformal Prediction}
 
-\textbf{Temperature scaling and calibration metrics.} Because softmax probabilities of neural networks are frequently over-confident~\cite{guo2017calibration}, a single scalar temperature $T_{\text{cal}} > 0$ is fitted by minimising the negative log-likelihood (NLL) and applied to the logits as $\mathrm{softmax}(f(x)/T_{\text{cal}})$. \rev{To keep calibration and conformal estimation statistically independent, $T_{\text{cal}}$ is fitted exclusively on the Validation Split, and the conformal quantile $\hat{q}$ is then computed exclusively on the disjoint Calibration Split from temperature-scaled probabilities; no radiograph is used in both steps.} Calibration is measured by the ECE over $M=15$ equal-width confidence bins on $[0,1]$ (bin width $1/15$, following Guo et al.~\cite{guo2017calibration}), complemented by class-wise ECE, the Brier score, the NLL, and the calibration slope. \rev{ECE values in Table~\ref{tab:ablation} use raw probabilities unless temperature scaling is enabled (A7, A14, A14b, A15); A13 applies temperature scaling but did not export a pooled ECE.}
+\textbf{Temperature scaling and calibration metrics.} Because softmax probabilities of neural networks are frequently over-confident~\cite{guo2017calibration}, a single scalar temperature $T_{\text{cal}} > 0$ is fitted by minimising the negative log-likelihood (NLL) and applied to the logits as $\mathrm{softmax}(f(x)/T_{\text{cal}})$. \rev{To keep calibration and conformal estimation statistically independent, $T_{\text{cal}}$ is fitted exclusively on the Validation Split, and the conformal quantile $\hat{q}$ is then computed exclusively on the disjoint Calibration Split from temperature-scaled probabilities; no radiograph is used in both steps.} Calibration is measured by the ECE over $M=15$ equal-width confidence bins on $[0,1]$ (bin width $1/15$, following Guo et al.~\cite{guo2017calibration}), complemented by class-wise ECE, the Brier score, the NLL, and the calibration slope. \rev{ECE values in Table~\ref{tab:ablation} use raw probabilities unless temperature scaling is enabled (A7, A15); A13 applies temperature scaling but did not export a pooled ECE, and the zero-shot CheXpert rows (A14, A14b) use raw Tier-2 probabilities.}
 
 \textbf{Conformal prediction.} For a miscoverage level $\alpha \in (0,1)$ (here $\alpha=0.05$, targeting $1-\alpha=0.95$ coverage), let $\hat{f}(x)_y \in [0,1]$ denote the model's estimated probability for a candidate class label $y \in \mathcal{Y} = \{0, 1\}$. On the Calibration Split $\{(x_i, y_i)\}_{i=1}^{n}$, the non-conformity score of each radiograph is $s_i = 1 - \hat{f}(x_i)_{y_i}$, and $\hat{q}$ is the $\lceil(n+1)(1-\alpha)\rceil / n$ empirical quantile of $\{s_1,\dots,s_n\}$. At test time, the prediction set for a new radiograph $x_{\text{test}}$ is
 \begin{equation}
@@ -308,7 +308,7 @@ Discrimination is evaluated primarily by AUC; operating-point performance at thr
 \begin{table}[H]
 \begin{adjustwidth}{-\extralength}{0cm}
 \centering
-\caption{\rev{Ablation study on the patient-disjoint NIH ChestX-Ray14 test set ($n=4{,}850$), except A14 and A14b (zero-shot CheXpert). Tier~1 is MobileNetV2 throughout; Tier~2 is either EfficientNet-B4 (A2--A10) or Ark+ Swin (A11--A15), never both. Esc.\ is the share of radiographs escalated to Tier~2. ECE uses 15 equal-width bins on raw probabilities unless temperature scaling is enabled (A7, A14, A14b, A15).}}\label{tab:ablation}
+\caption{\rev{Ablation study on the patient-disjoint NIH ChestX-Ray14 test set ($n=4{,}850$), except A14 and A14b (zero-shot CheXpert). Tier~1 is MobileNetV2 throughout; Tier~2 is either EfficientNet-B4 (A2--A10) or Ark+ Swin (A11--A15), never both. Esc.\ is the share of radiographs escalated to Tier~2. ECE uses 15 equal-width bins on raw probabilities unless temperature scaling is enabled (A7, A15).}}\label{tab:ablation}
 \small
 \begin{tabular}{@{}llrrrrrr@{}}
 \toprule
@@ -508,7 +508,7 @@ Training wall clock (min) / epochs & 16.3 / 12 & 56.9 / 15 & 109.3 / 19\\
 \begin{table}[H]
 \begin{adjustwidth}{-\extralength}{0cm}
 \centering
-\caption{\rev{Clinical operating points of the single-pass TCR-P cascade on the NIH test split (918 pneumothorax, 3,932 No Finding). Flagged is the share of all radiographs called positive.}}\label{tab:clinical}
+\caption{\rev{Clinical operating points of the single-pass TCR-P cascade on the NIH test split (918 pneumothorax, 3,932 No Finding). Thresholds apply to temperature-scaled probabilities ($T_{\text{cal}} = 1.800$, fitted on the Validation Split), which leave the $0.50$ decisions unchanged. Flagged is the share of all radiographs called positive.}}\label{tab:clinical}
 \small
 \begin{tabular}{@{}lccccccc@{}}
 \toprule
@@ -528,12 +528,12 @@ Sensitivity $\ge 98\%$ & 0.109 & 0.981 & 0.464 & 0.019 & 17 & 2{,}107 & 62.0\%\\
 
 \rev{Table~\ref{tab:chexpert} and Figure~\ref{fig:crossdataset} report zero-shot transfer of the proposed cascade (A13) to CheXpert. On the 202-image expert-adjudicated cohort (A14), AUC fell to 0.700 with a patient-bootstrap 95\% CI of [0.447, 0.929]; with only seven positives, sensitivity (0.714, Wilson CI [0.359, 0.918]) is essentially uninformative. The expanded cohort (A14b; 4,000 patients, 800 positives) gives a far more precise estimate: AUC 0.780 [0.762, 0.797], sensitivity 0.806 [0.777, 0.832], and specificity 0.634 [0.617, 0.651] at the in-domain threshold $0.50$. Tier~1 escalated 72.9\% of A14b radiographs (versus 43.9\% on NIH), so the domain shift lowered Tier-1 confidence and increased Tier-2 compute.}
 
-\rev{\textbf{Threshold recalibration.} Moving the threshold to the NIH-validation Youden point (0.548) barely changed A14b performance (sensitivity 0.789, specificity 0.651). Recalibrating on the small A14 cohort (Youden threshold 0.910) and applying it to A14b raised specificity to 0.789 [0.774, 0.803] but cut sensitivity to 0.610 [0.576, 0.643]: a threshold estimated from seven positives does not transfer. Reliable deployment at a new site therefore needs a site-specific calibration cohort of adequate size, not threshold adjustment from a small validation sample.}
+\rev{\textbf{Threshold recalibration.} Moving the threshold to the Tier-1 NIH-validation Youden point (0.548) barely changed A14b performance (sensitivity 0.789, specificity 0.651). Recalibrating on the small A14 cohort (Youden threshold 0.910) and applying it to A14b raised specificity to 0.789 [0.774, 0.803] but cut sensitivity to 0.610 [0.576, 0.643]: a threshold estimated from seven positives does not transfer. Reliable deployment at a new site therefore needs a site-specific calibration cohort of adequate size, not threshold adjustment from a small validation sample.}
 
 \begin{table}[H]
 \begin{adjustwidth}{-\extralength}{0cm}
 \centering
-\caption{\rev{Zero-shot CheXpert evaluation of the proposed cascade (A13). AUC intervals are patient-bootstrap 95\% CIs; sensitivity and specificity intervals are 95\% Wilson score CIs.}}\label{tab:chexpert}
+\caption{\rev{Zero-shot CheXpert evaluation of the proposed cascade (A13). AUC intervals are patient-bootstrap 95\% CIs; sensitivity and specificity intervals are 95\% Wilson score CIs. The zero-shot evaluator used raw (not temperature-scaled) Tier-2 probabilities, so the thresholds are on the raw scale; decisions at $0.50$ are unaffected by temperature scaling.}}\label{tab:chexpert}
 \small
 \begin{tabular}{@{}llccc@{}}
 \toprule

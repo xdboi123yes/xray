@@ -107,6 +107,11 @@ outputs/results/*
 !outputs/results/clinical_threshold_sweep.csv
 !outputs/results/routing_grid_val.csv
 !outputs/results/statistical_comparison.csv
+!outputs/results/*.source.json
+!outputs/provenance/
+outputs/provenance/*
+# SHA-256 anchor for every tracked result and paper figure (Track B rerun).
+!outputs/provenance/rerun_manifest.json
 *.pth
 *.pt
 *.onnx

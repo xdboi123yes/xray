@@ -61,9 +61,12 @@ class TieredSystem(nn.Module):  # type: ignore[misc]
         conformal_predictor: Any = None,
         router: BaseRouter | None = None,
         variance_threshold: float = 0.1,
-        temperature: float = 1.0,
+        temperature: float | None = None,
     ) -> None:
         super().__init__()
+        if temperature is None:
+            # q_hat is estimated on temperature-scaled probabilities; score on the same scale.
+            temperature = float(getattr(conformal_predictor, "temperature", 1.0) or 1.0)
         if isinstance(temperature, bool) or not math.isfinite(temperature) or temperature <= 0.0:
             raise ValueError(f"temperature must be finite and strictly positive, got {temperature}.")
         self.tier1 = tier1_model

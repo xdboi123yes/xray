@@ -129,3 +129,23 @@ def test_tiered_system_route_tier2_flagged() -> None:
     assert prediction.prediction == "Pneumothorax"
     assert prediction.mc_variance == pytest.approx(0.12)
     assert prediction.flagged_for_review
+
+
+def test_cascade_uses_the_conformal_predictor_temperature_when_none_is_given():
+    """q_hat is fitted on temperature-scaled probabilities, so the cascade must score on that scale."""
+    from tcrp.uncertainty.conformal import ConformalPredictor
+
+    cp = ConformalPredictor(alpha=0.05)
+    cp.temperature = 1.62
+    config = {"model": {"confidence_threshold": 0.75}}
+
+    assert (
+        TieredSystem(MagicMock(), MagicMock(), config, conformal_predictor=cp).temperature == 1.62
+    )
+    assert TieredSystem(MagicMock(), MagicMock(), config).temperature == 1.0
+    assert (
+        TieredSystem(
+            MagicMock(), MagicMock(), config, conformal_predictor=cp, temperature=1.3
+        ).temperature
+        == 1.3
+    )

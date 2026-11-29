@@ -27,6 +27,7 @@ import pandas as pd
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 
 from tcrp.config import guard_mock
+from tcrp.evaluation.provenance import result_source, write_source_sidecar
 from tcrp.evaluation.stats import (
     bootstrap_ci,
     cohens_h,
@@ -501,6 +502,17 @@ def main() -> None:
     comparisons = _build_comparisons(data, n_iterations=args.n_iterations, seed=args.seed)
 
     _write_csv(comparisons, args.output)
+    write_source_sidecar(
+        args.output,
+        result_source(
+            "scripts/statistical_tests.py",
+            [args.predictions, args.eff_predictions],
+            resampling_unit="patient",
+            n_iterations=args.n_iterations,
+            seed=args.seed,
+            multiplicity="Holm-Bonferroni across the five metrics of each comparison",
+        ),
+    )
     _write_latex(comparisons, "outputs/results/statistical_comparison_table.tex")
 
 

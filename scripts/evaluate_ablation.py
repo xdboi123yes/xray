@@ -64,6 +64,7 @@ from tcrp.evaluation.metrics import (
     expected_calibration_error,
     negative_log_likelihood,
 )
+from tcrp.evaluation.provenance import result_source
 from tcrp.models import ModelFactory
 from tcrp.uncertainty.calibration import ModelWithTemperature
 from tcrp.uncertainty.conformal import ConformalPredictor
@@ -72,6 +73,7 @@ VAL_CSV = "data/processed/val.csv"
 TEST_CSV = "data/processed/test.csv"
 CALIBRATION_CSV = "data/processed/calibration.csv"
 RESULTS_DIR = "outputs/results"
+TIER1_THRESHOLD_PATH = "outputs/models/tier1_mobilenet_threshold.json"
 CLASSES = ["No Finding", "Pneumothorax"]
 
 # Same test-time augmentations the model classes use, so TTA stays consistent.
@@ -394,6 +396,23 @@ def _routing_decisions(
     return escalated
 
 
+def resolve_routing_threshold(configured: float) -> tuple[float, str]:
+    """Initial routing threshold and where it came from.
+
+    The Tier-1 validation Youden-J operating point, saved with the Tier-1 checkpoint, overrides the
+    configured ``model.confidence_threshold`` when present; the origin is recorded in the result.
+    """
+    if os.path.exists(TIER1_THRESHOLD_PATH):
+        try:
+            with open(TIER1_THRESHOLD_PATH) as fh:
+                value = json.load(fh).get("optimal_threshold")
+        except (json.JSONDecodeError, ValueError, OSError):
+            value = None
+        if value is not None:
+            return float(value), "tier1_validation_youden"
+    return float(configured), "config"
+
+
 def evaluate_tiered(
     spec: AblationSpec, device: torch.device, image_size: int, cfg: EvalConfig
 ) -> dict[str, object]:
@@ -416,14 +435,9 @@ def evaluate_tiered(
         else None
     )
 
-    static_threshold = settings.model.confidence_threshold
-    threshold_path = "outputs/models/tier1_mobilenet_threshold.json"
-    if os.path.exists(threshold_path):
-        try:
-            with open(threshold_path) as fh:
-                static_threshold = json.load(fh).get("optimal_threshold", static_threshold)
-        except (json.JSONDecodeError, ValueError, OSError):
-            pass
+    static_threshold, threshold_origin = resolve_routing_threshold(
+        settings.model.confidence_threshold
+    )
 
     mc_passes, tta_passes = _resolve_passes(spec, cfg)
     dataset: NIHChestXrayDataset | Subset = build_dataset(image_size)
@@ -489,6 +503,13 @@ def evaluate_tiered(
     elapsed_ms = (time.time() - start) * 1000.0
     extra: dict[str, object] = {
         "weights_used": weights_used,
+        "routing": {
+            "mode": "dynamic" if spec.dynamic else "static",
+            "tau0": static_threshold,
+            "tau0_origin": threshold_origin,
+            "window": settings.model.threshold_window_size,
+            "delta": delta,
+        },
         "temperature_val_fitted": temperature,
         "percent_tier2": (len(escalated_idx) / total) * 100 if total else 0.0,
         "avg_inference_time_ms": elapsed_ms / max(1, total),
@@ -557,6 +578,21 @@ def evaluate_one(ablation_id: str, cfg: EvalConfig) -> None:
     for key, value in metrics.items():
         print(f"  {key}: {value:.4f}")
 
+    temperature = outcome.get("temperature_val_fitted")
+    tier2_probs = (
+        f"temperature-scaled (T={temperature:.3f}, fitted on val.csv)"
+        if isinstance(temperature, float) and temperature != 1.0
+        else "raw softmax"
+    )
+    source = result_source(
+        "scripts/evaluate_ablation.py",
+        [TEST_CSV, str(outcome.get("weights_used", ""))],
+        routing=outcome.pop("routing", {"mode": "single_model"}),
+        passes={"mc": mc_passes, "tta": tta_passes},
+        probabilities=(
+            f"Tier 1 raw softmax; Tier 2 {tier2_probs}" if spec.mode == "tiered" else "raw softmax"
+        ),
+    )
     payload: dict[str, object] = {
         "run_name": spec.run_name,
         "ablation_id": spec.ablation_id,
@@ -565,6 +601,7 @@ def evaluate_one(ablation_id: str, cfg: EvalConfig) -> None:
         "dataset": spec.dataset,
         "dynamic_threshold": spec.dynamic,
         **outcome,
+        "source": source,
         "metrics": metrics,
     }
     os.makedirs(RESULTS_DIR, exist_ok=True)

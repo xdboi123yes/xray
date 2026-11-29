@@ -9,6 +9,7 @@ the LaTeX source. Track A numbers that the rerun superseded must not survive in 
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -62,6 +63,26 @@ def _assert_in_manuscript(expected: list[str]) -> None:
     assert missing == []
 
 
+def _table(label: str) -> str:
+    """LaTeX source of the table environment carrying ``\\label{<label>}``."""
+    for chunk in _tex().split("\\begin{table}")[1:]:
+        body = chunk.split("\\end{table}")[0]
+        if f"\\label{{{label}}}" in body:
+            return body
+    raise AssertionError(f"no table labelled {label}")
+
+
+def _row(label: str, start: str) -> str:
+    """First line of a table that starts with ``start`` (a row label)."""
+    rows = [line for line in _table(label).splitlines() if line.lstrip().startswith(start)]
+    assert rows, f"{label}: no row starting with {start!r}"
+    return rows[0]
+
+
+def p_value(p: float) -> str:
+    return "$<$0.001" if p < 0.001 else f3(p)
+
+
 # --- Package structure -------------------------------------------------------------------
 
 
@@ -100,6 +121,47 @@ def test_ensemble_is_only_ever_mentioned_to_rule_it_out() -> None:
         s for s in sentences if "ensemble" in s.lower() and not re.search(r"\b(not|never)\b", s)
     ]
     assert loose == []
+
+
+MANIFEST = REPO_ROOT / "outputs" / "provenance" / "rerun_manifest.json"
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _manifest_hashes() -> dict[str, str]:
+    hashes: dict[str, str] = json.loads(MANIFEST.read_text(encoding="utf-8"))["artifacts_sha256"]
+    return hashes
+
+
+@pytest.mark.parametrize("name", ["ablation_overview.png", "cross_dataset_generalization.png"])
+def test_paper_figure_copy_matches_the_figure_make_figures_writes(name: str) -> None:
+    # `make figures` writes paper/<name>; the manuscript reads its own copy.
+    assert _sha256(PAPER_DIR / name) == _sha256(REPO_ROOT / "paper" / name)
+
+
+def test_reliability_figure_copy_matches_the_provenance_manifest() -> None:
+    expected = _manifest_hashes()["outputs/figures/reliability_diagram_15bin.png"]
+    assert _sha256(PAPER_DIR / "reliability_diagram_15bin.png") == expected
+
+
+def test_synthetic_grid_copy_matches_the_local_stage1_figure() -> None:
+    source = REPO_ROOT / "outputs" / "figures" / "synthetic_quality_grid.png"
+    if not source.is_file():
+        pytest.skip("Stage 1 figure not present locally (not in the provenance manifest)")
+    assert _sha256(PAPER_DIR / "synthetic_quality_grid.png") == _sha256(source)
+
+
+def test_tracked_results_match_the_provenance_manifest() -> None:
+    pinned = {
+        key: digest
+        for key, digest in _manifest_hashes().items()
+        if key.startswith("outputs/results/") and (REPO_ROOT / key).is_file()
+    }
+    assert "outputs/results/ablation.json" in pinned
+    changed = [key for key, digest in pinned.items() if _sha256(REPO_ROOT / key) != digest]
+    assert changed == []
 
 
 # --- Numbers versus verified artifacts ---------------------------------------------------
@@ -153,38 +215,49 @@ def test_escalation_rate_and_tier1_resolution_match_the_dynamic_router() -> None
     )
 
 
-def test_calibration_and_conformal_numbers_match_the_disjoint_calibration_artifacts() -> None:
-    conformal = _json("conformal_calibration_summary.json")
+def test_calibration_table_matches_the_pre_and_post_temperature_report() -> None:
     calib = _json("calibration_summary.json")
-    before, after = calib["before_temperature_scaling"], calib["after_temperature_scaling"]
-    expected = [
-        f3(conformal["temperature"]),
-        f3(conformal["q_hat"]),
-        f3(conformal["marginal_coverage"]),
-        f3(conformal["coverage_class0"]),
-        f3(conformal["coverage_class1"]),
-        pct(conformal["singleton_rate"]),
-        pct(conformal["two_class_abstention_rate"]),
-    ]
-    for metric in ("ece", "classwise_ece", "brier", "nll", "calibration_slope"):
-        expected += [f3(before[metric]), f3(after[metric])]
-    _assert_in_manuscript(expected)
+    metrics = ("ece", "classwise_ece", "brier", "nll", "calibration_slope")
+    for row_label, key in [
+        ("Before temperature scaling", "before_temperature_scaling"),
+        ("After temperature scaling", "after_temperature_scaling"),
+    ]:
+        cells = " & ".join(f3(calib[key][m]) for m in metrics)
+        assert cells in _row("tab:calibration", row_label)
+
+
+def test_conformal_table_calibration_split_row_matches_the_disjoint_calibration() -> None:
+    c = _json("conformal_calibration_summary.json")
+    keys = ("temperature", "q_hat", "marginal_coverage", "coverage_class0", "coverage_class1")
+    cells = " & ".join([*(f3(c[k]) for k in keys), f3(c["avg_set_size"]), pct(c["singleton_rate"])])
+    assert cells in _row("tab:conformal", "Calibration Split")
 
 
 @pytest.mark.parametrize(
-    "artifact", ["A7_Tiered_Conformal.json", "A13_Tiered_ArkPlus.json", "A15_Mixup_Cutmix.json"]
+    ("row_label", "artifact"),
+    [
+        ("A7 (", "A7_Tiered_Conformal.json"),
+        ("A13 (", "A13_Tiered_ArkPlus.json"),
+        ("A15 (", "A15_Mixup_Cutmix.json"),
+    ],
 )
-def test_test_split_conformal_rows_match_each_configuration(artifact: str) -> None:
+def test_conformal_table_row_matches_each_configuration(row_label: str, artifact: str) -> None:
     run = _json(artifact)
-    _assert_in_manuscript(
+    cells = " & ".join(
         [
+            f3(run["temperature_val_fitted"]),
+            f3(run["conformal_q_hat"]),
             f3(run["conformal_empirical_coverage"]),
+            f3(run["conformal_coverage_class0"]),
+            f3(run["conformal_coverage_class1"]),
             f3(run["conformal_avg_set_size"]),
             pct(run["conformal_singleton_rate"]),
-            pct(run["conformal_two_class_rate"]),
-            f3(run["conformal_coverage_class1"]),
+            pct(run["flagged_for_review_rate"]),
         ]
     )
+    assert cells in _row("tab:conformal", row_label)
+    two_class = f"{row_label.split()[0]} {pct(run['conformal_two_class_rate'])}"
+    assert two_class in _table("tab:conformal")
 
 
 def test_uncertainty_decomposition_variances_match_the_a6_run() -> None:
@@ -192,63 +265,84 @@ def test_uncertainty_decomposition_variances_match_the_a6_run() -> None:
     _assert_in_manuscript([f"{run['mean_epistemic_var']:.4f}", f"{run['mean_tta_var']:.4f}"])
 
 
-def test_statistical_table_matches_the_patient_clustered_bootstrap() -> None:
-    expected = []
-    for row in _csv("statistical_comparison.csv"):
-        if row["Comparison"].startswith("Ark+ Swin (T2)"):
-            continue
-        expected += [
-            signed(float(row["Delta"])),
-            f"[{signed(float(row['Delta_CI_Lower']))}, {signed(float(row['Delta_CI_Upper']))}]",
-        ]
-    _assert_in_manuscript(expected)
+@pytest.mark.parametrize(
+    "row",
+    [
+        r
+        for r in _csv("statistical_comparison.csv")
+        if not r["Comparison"].startswith("Ark+ Swin (T2)")
+    ],
+    ids=lambda r: f"{r['Comparison'].split()[0]}-{r['Metric']}",
+)
+def test_statistical_table_row_matches_the_patient_clustered_bootstrap(row: dict[str, str]) -> None:
+    delta_ci = f"[{signed(float(row['Delta_CI_Lower']))}, {signed(float(row['Delta_CI_Upper']))}]"
+    cells = (
+        f"{f3(float(row['Model1_Score']))} & {f3(float(row['Model2_Score']))} & "
+        f"{signed(float(row['Delta']))} {delta_ci} & {signed(float(row['Effect_Size']))} & "
+        f"{p_value(float(row['p_value_raw']))} / {p_value(float(row['p_value_holm']))}"
+    )
+    assert cells in _table("tab:stats")
 
 
-def test_holm_adjusted_p_values_match_the_bootstrap_csv() -> None:
-    def fmt(p: float) -> str:
-        return "$<$0.001" if p < 0.001 else f3(p)
-
-    rows = [
-        r for r in _csv("statistical_comparison.csv") if "Ark+ Swin (T2)" not in r["Comparison"]
-    ]
-    _assert_in_manuscript([fmt(float(r["p_value_holm"])) for r in rows])
+def _ci(bounds: list[float]) -> str:
+    return f"[{f3(bounds[0])}, {f3(bounds[1])}]"
 
 
-def test_chexpert_cohorts_report_wilson_and_patient_bootstrap_intervals() -> None:
-    expected = []
-    for artifact in ("A14_CheXpert_ZeroShot.json", "A14b_CheXpert_Large_ZeroShot.json"):
-        run = _json(artifact)
-        ci = run["confidence_intervals"]
-        expected += [
-            f3(run["metrics"]["auc_roc"]),
-            f"[{f3(ci['auc_patient_bootstrap_95ci'][0])}, {f3(ci['auc_patient_bootstrap_95ci'][1])}]",
-            f"[{f3(ci['sensitivity_wilson_95ci'][0])}, {f3(ci['sensitivity_wilson_95ci'][1])}]",
-            f"[{f3(ci['specificity_wilson_95ci'][0])}, {f3(ci['specificity_wilson_95ci'][1])}]",
-        ]
-    recal = _json("A14b_CheXpert_Large_ZeroShot.json")["operating_points"][
-        "recalibrated_from_reference"
-    ]
-    expected += [f3(recal["threshold"]), f3(recal["sensitivity"]), f3(recal["specificity"])]
-    _assert_in_manuscript(expected)
+@pytest.mark.parametrize(
+    ("row_label", "artifact"),
+    [("A14 (", "A14_CheXpert_ZeroShot.json"), ("A14b (", "A14b_CheXpert_Large_ZeroShot.json")],
+)
+def test_chexpert_cohort_row_reports_wilson_and_patient_bootstrap_intervals(
+    row_label: str, artifact: str
+) -> None:
+    run = _json(artifact)
+    ci, m = run["confidence_intervals"], run["metrics"]
+    cells = (
+        f"{f3(m['auc_roc'])} {_ci(ci['auc_patient_bootstrap_95ci'])} & "
+        f"{f3(m['sensitivity'])} {_ci(ci['sensitivity_wilson_95ci'])} & "
+        f"{f3(m['specificity'])} {_ci(ci['specificity_wilson_95ci'])}"
+    )
+    assert cells in _row("tab:chexpert", row_label)
+
+
+@pytest.mark.parametrize(
+    ("operating_point", "row_label"),
+    [("nih_val_youden", "NIH val"), ("recalibrated_from_reference", "A14 Youden")],
+)
+def test_chexpert_threshold_recalibration_rows_match_a14b(
+    operating_point: str, row_label: str
+) -> None:
+    op = _json("A14b_CheXpert_Large_ZeroShot.json")["operating_points"][operating_point]
+    cells = f"{f3(op['threshold'])} ({row_label}"
+    row = next(line for line in _table("tab:chexpert").splitlines() if cells in line)
+    assert (
+        f"{f3(op['sensitivity'])} {_ci(op['sensitivity_wilson_95ci'])} & "
+        f"{f3(op['specificity'])} {_ci(op['specificity_wilson_95ci'])}"
+    ) in row
 
 
 def test_complexity_and_latency_table_matches_the_l4_benchmark() -> None:
     bench = _json("benchmark_latency.json")
-    expected = [f"{bench['preprocessing_cpu']['mean_ms']:.2f}"]
-    for model in bench["models"].values():
-        expected += [
-            f"{model['complexity']['total_params_millions']:.2f}",
-            f"{model['complexity']['gflops']:.2f}",
-            f"{model['single_pass_bs1']['mean_ms']:.2f}",
-            f"{model['h2d_transfer']['mean_ms']:.2f}",
-        ]
-        for mode in ("mc_only_vectorized", "tta_only_vectorized", "mc_tta_vectorized"):
-            if mode in model:
-                expected += [
-                    f"{model[mode]['mean_ms']:.1f}",
-                    thousands(round(model[mode]["peak_vram_mb"])),
-                ]
-    _assert_in_manuscript(expected)
+    models = [bench["models"][k] for k in ("mobilenet_v2", "efficientnet_b4", "ark_plus")]
+
+    def timed(model: dict[str, Any], mode: str, ms_digits: int) -> str:
+        if mode not in model:
+            return "--"
+        run = model[mode]
+        return f"{run['mean_ms']:.{ms_digits}f} / {thousands(round(run['peak_vram_mb']))}"
+
+    expected_rows = {
+        "Parameters (M)": [f"{m['complexity']['total_params_millions']:.2f}" for m in models],
+        "GFLOPs per forward pass": [f"{m['complexity']['gflops']:.2f}" for m in models],
+        "Host-to-device transfer": [f"{m['h2d_transfer']['mean_ms']:.2f}" for m in models],
+        "Single pass": [timed(m, "single_pass_bs1", 2) for m in models],
+        "MC Dropout": [timed(m, "mc_only_vectorized", 1) for m in models],
+        "TTA, $K=10$": [timed(m, "tta_only_vectorized", 1) for m in models],
+        "MC $\\times$ TTA": [timed(m, "mc_tta_vectorized", 1) for m in models],
+    }
+    for row_label, cells in expected_rows.items():
+        assert " & ".join(cells) in _row("tab:efficiency", row_label), row_label
+    _assert_in_manuscript([f"{bench['preprocessing_cpu']['mean_ms']:.2f}~ms"])
 
 
 def test_synthetic_audit_numbers_match_the_generation_summary() -> None:
@@ -264,17 +358,31 @@ def test_synthetic_audit_numbers_match_the_generation_summary() -> None:
     )
 
 
-def test_clinical_threshold_sweep_matches_the_95_percent_sensitivity_operating_point() -> None:
-    row = next(r for r in _csv("clinical_threshold_sweep.csv") if "95" in r["operating_point"])
-    _assert_in_manuscript(
+@pytest.mark.parametrize(
+    ("operating_point", "row_label"),
+    [
+        ("Default (0.50)", "Default"),
+        ("Youden J Optimal", "Youden"),
+        ("Target Sensitivity >= 90%", "Sensitivity $\\ge 90"),
+        ("Target Sensitivity >= 95%", "Sensitivity $\\ge 95"),
+        ("Target Sensitivity >= 98%", "Sensitivity $\\ge 98"),
+    ],
+)
+def test_clinical_table_row_matches_the_threshold_sweep(
+    operating_point: str, row_label: str
+) -> None:
+    row = next(
+        r for r in _csv("clinical_threshold_sweep.csv") if r["operating_point"] == operating_point
+    )
+    cells = " & ".join(
         [
-            f3(float(row["threshold"])),
-            f3(float(row["sensitivity"])),
-            f3(float(row["specificity"])),
-            f3(float(row["fnr"])),
+            *(f3(float(row[k])) for k in ("threshold", "sensitivity", "specificity", "fnr")),
+            thousands(int(row["missed_pneumothorax_n"])),
             thousands(int(row["false_alarms_n"])),
+            pct(float(row["positive_flag_rate"])),
         ]
     )
+    assert cells in _row("tab:clinical", row_label)
 
 
 # --- Response letter ---------------------------------------------------------------------
