@@ -10,8 +10,6 @@
 # Ends with "RESTORE_DONE" on success; any failed copy or missing CheXpert image exits non-zero.
 #
 # Gotchas this script encodes:
-# - data/raw/Data_Entry_2017.csv is not in the Drive tree: `colab upload` it to REPO/data/raw/
-#   (or /content/Data_Entry_2017.csv) before running.
 # - The CheXpert cohort CSVs hold absolute paths under /content/chexpert_data, so the CheXpert
 #   cache must land exactly there.
 # - Only the synthetic CSV/JSON summaries are copied: Stage 2 never reads the 8,400 PNGs, and
@@ -19,17 +17,13 @@
 set -euo pipefail
 
 repo="${1:-/content/xray}"
-drive="${2:-/content/drive/MyDrive/xray_outputs_track_b}"
+drive="${2:-/content/drive/MyDrive/tcrp_outputs}"
 with_nih=1
 [ "${3:-}" = "--no-nih" ] && with_nih=0
-chexpert_cache="/content/drive/MyDrive/chexpert_track_b"
+chexpert_cache="$drive/chexpert"
 nih_images="/content/nih_data/images"
 
 [ -d "$drive" ] || { echo "Drive tree $drive missing; run 'colab drivemount -s <session>' first" >&2; exit 1; }
-if [ ! -f "$repo/data/raw/Data_Entry_2017.csv" ]; then
-  [ -f /content/Data_Entry_2017.csv ] || { echo "upload Data_Entry_2017.csv to /content first" >&2; exit 1; }
-  mkdir -p "$repo/data/raw" && cp /content/Data_Entry_2017.csv "$repo/data/raw/"
-fi
 
 mkdir -p "$nih_images" "$repo/data/synthetic" "$repo/outputs" "$repo/paper" ~/.kaggle
 cp /content/drive/MyDrive/kaggle.json ~/.kaggle/ && chmod 600 ~/.kaggle/kaggle.json

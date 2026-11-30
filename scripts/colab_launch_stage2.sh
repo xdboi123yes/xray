@@ -13,8 +13,8 @@ set -euo pipefail
 session="${1:?usage: colab_launch_stage2.sh <session> [run_stage2 args...]}"
 shift
 args="$*"
-drive="/content/drive/MyDrive/xray_outputs_track_b"
-cache="/content/drive/MyDrive/chexpert_track_b"
+drive="/content/drive/MyDrive/tcrp_outputs"
+cache="$drive/chexpert"
 
 timeout 90 colab ssh -s "$session" -- "cd /content/xray && setsid nohup python -m scripts.run_stage2 \
   $args --drive-sync-dir $drive --chexpert-cache-dir $cache > /content/stage2.log 2>&1 < /dev/null & \
