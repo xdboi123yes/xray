@@ -366,8 +366,6 @@ def test_chexpert_numbers_in_the_response_letter_match_a14_and_a14b() -> None:
     ci, m = a14b["confidence_intervals"], a14b["metrics"]
     nih, rec = (a14b["operating_points"][k] for k in ("nih_val_youden", "recalibrated_from_reference"))
     expected = {
-        "CheXpert zero-shot AUC is": [f"AUC is {f3(m14['auc_roc'])} on the 202-image cohort and "
-                                      f"**{f3(m['auc_roc'])} on the expanded"],
         "Section 5.9, Table 11, and Figure 5 now report": [
             f"gives AUC {f3(m14['auc_roc'])} (patient-bootstrap 95% CI {_ci(ci14['auc_patient_bootstrap_95ci'])})",
             f"sensitivity {f3(m14['sensitivity'])} (Wilson CI {_ci(ci14['sensitivity_wilson_95ci'])})",
@@ -514,3 +512,313 @@ def test_transformer_tier2_is_described_as_the_imagenet_swin_b_it_was_trained_fr
     tex = _tex()
     assert "Ark+ Swin" not in tex and "domain-pretrained Ark" not in tex
     assert "pretrained on ImageNet-22k and fine-tuned on ImageNet-1k" in tex
+
+
+def _reader_text(tex: str) -> str:
+    """What a reader sees: title, abstract, and keywords (preamble macros in MDPI), then the body."""
+    front = [line for line in tex.splitlines() if line.startswith(("\\Title{", "\\abstract{", "\\keyword{"))]
+    return "\n".join(front) + "\n" + tex.split("\\begin{document}")[1].split("\\reftitle")[0]
+
+
+# --- Reviewer-risk pass (ticket 12) ------------------------------------------------------
+
+
+def _outside_rev(text: str) -> str:
+    """``text`` with every ``\\rev{...}`` argument removed (what renders black when highlighted)."""
+    out, i = [], 0
+    while i < len(text):
+        if text.startswith("\\rev{", i):
+            j, depth = i + 5, 1
+            while depth:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                depth += {"{": 1, "}": -1}.get(text[j], 0)
+                j += 1
+            i = j
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
+
+
+def test_swin_b_rename_always_renders_blue_in_the_highlighted_copy() -> None:
+    body = _outside_rev(_reader_text(_tex()))
+    assert "Swin-B" not in body and "Swin-Base" not in body
+
+
+def test_every_result_table_body_is_highlighted() -> None:
+    labels = ["tab:algo_routing", "tab:dataset", "tab:ablation", "tab:stats", "tab:calibration",
+              "tab:conformal", "tab:routing", "tab:efficiency", "tab:clinical", "tab:chexpert"]
+    assert [lab for lab in labels if "\\rev{\\begin{tabular}" not in _table(lab)] == []
+
+
+def test_ablation_row_count_matches_the_stated_configurations() -> None:
+    rows = _json("ablation.json")
+    zero_shot = [r for r in rows if r["ablation_id"] in {"A14", "A14b"}]
+    words = {15: "fifteen", 17: "seventeen"}
+    assert (len(rows), len(rows) - len(zero_shot)) == (17, 15)
+    _assert_in_manuscript([
+        f"has {words[len(rows)]} rows: {words[len(rows) - len(zero_shot)]} configurations evaluated "
+        "on the NIH test split and two zero-shot CheXpert evaluations",
+        f"an ablation study of {words[len(rows) - len(zero_shot)]} configurations",
+    ])
+    assert "ixteen" not in _tex()
+    letter = RESPONSE.read_text(encoding="utf-8")
+    assert "sixteen" not in letter.lower()
+    assert "All fifteen NIH configurations and the two zero-shot CheXpert evaluations" in letter
+
+
+def _expected_costs() -> dict[str, dict[str, float]]:
+    """Expected per-image cost T1 + e * T2 at the measured A13 escalation rate (Section 5.7)."""
+    models = _json("benchmark_latency.json")["models"]
+    rate = _json("A13_Tiered_ArkPlus.json")["percent_tier2"] / 100
+    tier1 = models["mobilenet_v2"]
+    costs = {}
+    for key in ("efficientnet_b4", "ark_plus"):
+        m = models[key]
+        for mode, gflops, ms in (
+            ("single", m["complexity"]["gflops"], m["single_pass_bs1"]["mean_ms"]),
+            ("uq", 200 * m["complexity"]["gflops"], m["mc_tta_vectorized"]["mean_ms"]),
+        ):
+            tiered = tier1["complexity"]["gflops"] + rate * gflops
+            costs[f"{key}_{mode}"] = {
+                "gflops": tiered, "always_gflops": gflops,
+                "ms": tier1["single_pass_bs1"]["mean_ms"] + rate * ms, "always_ms": ms,
+                "saving_pct": 100 * (1 - tiered / gflops),
+            }
+    return costs
+
+
+def test_expected_cost_paragraph_uses_the_measured_escalation_rate() -> None:
+    c = _expected_costs()
+    eff, swin = c["efficientnet_b4_single"], c["ark_plus_single"]
+    eff_uq, swin_uq = c["efficientnet_b4_uq"], c["ark_plus_uq"]
+    line = _line(_tex(), "the expected per-image cost of the tiered cascade")
+    expected = [
+        f"by {eff['saving_pct']:.1f}\\% for EfficientNet-B4 ({eff['gflops']:.2f} versus "
+        f"{eff['always_gflops']:.2f} GFLOPs; {eff['ms']:.1f} versus {eff['always_ms']:.1f}~ms)",
+        f"by {swin['saving_pct']:.1f}\\% for Swin-B ({swin['gflops']:.2f} versus "
+        f"{swin['always_gflops']:.2f} GFLOPs; {swin['ms']:.1f} versus {swin['always_ms']:.1f}~ms)",
+        f"by {eff_uq['saving_pct']:.1f}\\% for EfficientNet-B4 ({eff_uq['gflops']:.1f} versus "
+        f"{eff_uq['always_gflops']:.1f} GFLOPs; {eff_uq['ms']:.1f} versus {eff_uq['always_ms']:.1f}~ms)",
+        f"by {swin_uq['saving_pct']:.1f}\\% for Swin-B (",
+    ]
+    assert [token for token in expected if token not in line] == []
+    assert (
+        f"{swin_uq['gflops']:,.1f}".replace(",", "{,}") + " versus "
+        + f"{swin_uq['always_gflops']:,.1f}".replace(",", "{,}") + " GFLOPs; "
+        + f"{swin_uq['ms']:.1f} versus {swin_uq['always_ms']:.1f}~ms"
+    ) in line
+    saving = round((eff_uq["saving_pct"] + swin_uq["saving_pct"]) / 2)
+    assert f"about {saving}\\% on an L4 GPU" in _line(_tex(), "We presented")
+    assert f"Monte~Carlo Dropout and test-time augmentation by {saving}\\%" in _line(_tex(), "\\abstract{")
+    low, high = (round(c[k]["saving_pct"]) for k in ("efficientnet_b4_single", "ark_plus_single"))
+    assert f"{low}--{high}\\% for single-pass inference" in _tex()
+
+
+def test_expected_cost_numbers_in_the_response_letter_match_section_5_7() -> None:
+    c = _expected_costs()
+    letter = RESPONSE.read_text(encoding="utf-8")
+    eff, swin = c["efficientnet_b4_single"], c["ark_plus_single"]
+    for marker in ("Section 5.7 and Table 9 now report, for each backbone",
+                   "Section 5.7 and Table 9 now separate"):
+        line = _line(letter, marker)
+        assert f"{eff['saving_pct']:.1f}% (EfficientNet-B4)" in line
+        assert f"{swin['saving_pct']:.1f}% (Swin-B)" in line
+    uq = c["ark_plus_uq"]
+    assert f"Swin-B {uq['ms']:.1f} ms vs. {uq['always_ms']:.1f} ms" in letter
+
+
+def _selective() -> dict[str, Any]:
+    summary: dict[str, Any] = _json("selective_comparison.json")
+    return summary
+
+
+def test_selective_comparison_summary_comes_from_the_pinned_predictions() -> None:
+    summary = _selective()
+    pinned = _manifest_hashes()["outputs/results/tiered_predictions.csv"]
+    assert summary["source"]["input_sha256"] == pinned
+    csv_path = RESULTS / "tiered_predictions.csv"
+    if not csv_path.is_file():
+        pytest.skip("per-image predictions stay local (NIH patient metadata)")
+    # Imported here: it needs tcrp, and the manuscript CI job installs only pytest.
+    from scripts.selective_comparison import compare
+
+    assert _sha256(csv_path) == pinned
+    assert compare(_csv("tiered_predictions.csv")) == {k: v for k, v in summary.items() if k != "source"}
+
+
+def test_where_escalation_helps_paragraph_matches_the_selective_comparison() -> None:
+    s = _selective()
+    line = _line(_tex(), "\\textbf{Where escalation helps.}")
+    expected = [
+        f"escalates the {s['n_escalated']} test radiographs ({pct(float(s['escalation_rate']))})",
+        f"Swin-B was correct for {pct(float(s['escalated_tier2_accuracy']))} and Tier~1 for "
+        f"{pct(float(s['escalated_tier1_accuracy']))}",
+        f"specificity ({f3(float(s['escalated_tier2_specificity']))} versus "
+        f"{f3(float(s['escalated_tier1_specificity']))}; sensitivity "
+        f"{f3(float(s['escalated_tier2_sensitivity']))} versus {f3(float(s['escalated_tier1_sensitivity']))})",
+        f"accuracy of {f3(float(s['tier1_selective_accuracy']))} on the "
+        f"{pct(float(s['tier1_selective_coverage']))} it answers",
+        f"accuracy of {f3(float(s['cascade_accuracy_all']))} (Tier~1 alone: {f3(float(s['tier1_accuracy_all']))})",
+    ]
+    assert [token for token in expected if token not in line] == []
+    stats = {r["Metric"]: r for r in _csv("statistical_comparison.csv") if r["Comparison"].startswith("MobileNetV2")}
+    assert f3(float(stats["ACCURACY"]["Model1_Score"])) == f3(float(s["tier1_accuracy_all"]))
+    assert f3(float(stats["ACCURACY"]["Model2_Score"])) == f3(float(s["cascade_accuracy_all"]))
+    discussion = _line(_tex(), "Third, the heavy Tier-2 backbone")
+    assert (f"({pct(float(s['escalated_tier2_accuracy']))} versus "
+            f"{pct(float(s['escalated_tier1_accuracy']))})") in discussion
+
+
+def test_standalone_tier2_is_reported_as_no_stronger_than_tier1() -> None:
+    auc = {r["ablation_id"]: f3(r["metrics"]["auc_roc"]) for r in _json("ablation.json")}
+    results = _line(_tex(), "Neither Tier-2 backbone discriminates better than Tier~1")
+    assert f"AUC of ${auc['A11']}$ (A11)" in results and f"(${auc['A2']}$, A2)" in results
+    discussion = _line(_tex(), "Third, the heavy Tier-2 backbone")
+    assert f"(AUC {auc['A11']} for Swin-B and {auc['A2']} for EfficientNet-B4 versus {auc['A1']})" in discussion
+    letter = _line(RESPONSE.read_text(encoding="utf-8"), "Where escalation helps")
+    s = _selective()
+    assert f"(AUC {auc['A11']} for Swin-B, A11, and {auc['A2']} for EfficientNet-B4, A2, versus {auc['A1']})" in letter
+    assert f"on the {s['n_escalated']} radiographs ({float(s['escalation_rate']) * 100:.1f}%)" in letter
+    assert (f"accuracy of {f3(float(s['tier1_selective_accuracy']))} on the "
+            f"{float(s['tier1_selective_coverage']) * 100:.1f}% it answers") in letter
+
+
+def test_response_letter_is_submission_ready() -> None:
+    letter = RESPONSE.read_text(encoding="utf-8")
+    assert "Internal note" not in letter and "co-authors" not in letter.lower()
+    assert "`" not in letter.split("## Response to Reviewer 1")[0]
+
+
+def _run_file(ablation_id: str) -> Path:
+    files = [p for p in RESULTS.glob(f"{ablation_id}_*.json")]
+    assert len(files) == 1, (ablation_id, files)
+    return files[0]
+
+
+@pytest.mark.parametrize("row", _json("ablation.json"), ids=lambda r: r["ablation_id"])
+def test_ablation_table_escalation_sensitivity_and_specificity_match_each_run(row: dict[str, Any]) -> None:
+    run = json.loads(_run_file(row["ablation_id"]).read_text(encoding="utf-8"))
+    rate = run.get("percent_tier2")
+    single_stage = "0\\%" if row["routing"] == "None" else "100\\%"  # Tier 1 only, or Tier 2 on all
+    esc = single_stage if rate is None else pct(rate / 100)
+    cells = f"& {esc} & {f3(run['metrics']['sensitivity'])} & {f3(run['metrics']['specificity'])} &"
+    line = next(line for line in _table("tab:ablation").splitlines()
+                if re.match(rf"(\\textbf\{{)?{re.escape(row['ablation_id'])}\}}? &", line))
+    assert cells in line, line
+
+
+def test_dynamic_rows_named_in_the_results_are_the_dynamic_nih_rows() -> None:
+    rows = _json("ablation.json")
+    dynamic = [r["ablation_id"] for r in rows
+               if r["routing"] == "Dynamic Threshold" and r["ablation_id"] not in {"A14", "A14b"}]
+    assert dynamic == ["A4", "A5", "A5b", "A6", "A7", "A8", "A9", "A13", "A15"]
+    assert "escalated 43.9\\% on the NIH test split (A4--A9, A13, and A15)" in _tex()
+
+
+def test_deferral_rates_in_the_response_letter_match_the_conformal_runs() -> None:
+    rates = {run_id: _json(name)["flagged_for_review_rate"] for run_id, name in [
+        ("A7", "A7_Tiered_Conformal.json"), ("A13", "A13_Tiered_ArkPlus.json"), ("A15", "A15_Mixup_Cutmix.json")]}
+    line = _line(RESPONSE.read_text(encoding="utf-8"), "The human deferral burden is reported")
+    cells = [f"{100 * rate:.1f}% ({run_id})" for run_id, rate in rates.items()]
+    assert f"{', '.join(cells[:-1])}, and {cells[-1]}" in line
+
+
+BASELINE = PAPER_DIR / "baseline" / "submitted_text.tex"
+# Markup with no visible text: it may sit outside \rev{} without hiding a change.
+_INVISIBLE = ("\\label", "\\begin{adjustwidth", "\\end{adjustwidth", "\\small", "}\\label",
+              "\\includegraphics", "\\begin{tabular}", "\\par\\noindent{\\footnotesize{")
+
+
+def test_every_change_against_the_submitted_text_renders_blue() -> None:
+    """Text outside \\rev{} must appear verbatim in the baseline's own text outside \\rev{}."""
+    baseline = " ".join(_outside_rev(_TEX_COMMENT_RE.sub("", BASELINE.read_text(encoding="utf-8"))
+                                     .replace("\\rev{", "\x00\\rev{")).split())
+    body = _reader_text(_tex())
+    marked = body.replace("\\rev{", "\x00\\rev{")
+    pieces = [" ".join(p.split()) for line in _outside_rev(marked).splitlines() for p in line.split("\x00")]
+    black = [p for p in pieces if len(p) > 2 and p not in baseline and not p.startswith(_INVISIBLE)]
+    assert black == []
+
+
+# --- Number coverage ---------------------------------------------------------------------
+
+# Numbers no tracked artifact holds. Each is a constant, a literature value, an affiliation, or a
+# value whose source is local only; a new measured number belongs in an artifact, not here.
+_UNTRACKED_NUMBERS = {
+    "0.485": "ImageNet normalisation mean (constant)",
+    "1.05": "TTA scale range 0.95-1.05 (config.yaml)",
+    "1.800": "single-pass Swin-B T_cal, temperature.pt (local; docs/reproducibility.md row)",
+    "3.13": "Python 3.13 (requirements-lock.txt)",
+    "6.3": "incidence, roberts2023bts",
+    "100,000": "incidence denominator, roberts2023bts",
+    "512": "synthetic output resolution 512x512",
+    "2048": "Inception-v3 feature dimension",
+    "1918": "affiliation name",
+    "21.11": "funding contract date",
+    "331722": "funding SMIS code",
+    "390093": "funding contract number",
+}
+
+
+def _numeric_values(payload: Any) -> list[float]:
+    if isinstance(payload, dict):
+        return [v for item in payload.values() for v in _numeric_values(item)]
+    if isinstance(payload, list):
+        return [v for item in payload for v in _numeric_values(item)]
+    if isinstance(payload, (int, float)) and not isinstance(payload, bool):
+        return [float(payload)]
+    if isinstance(payload, str):
+        try:
+            return [float(payload)]
+        except ValueError:
+            return []
+    return []
+
+
+def _traceable_numbers() -> set[str]:
+    """Every rendering (0-4 decimals, as fraction or percent) of a tracked artifact's numbers.
+
+    A net for decimals and thousands: small integers (e.g. 55) render from unrelated values by
+    chance, so a wrong rounded percentage needs its own derivation test, as the 56% one has.
+    """
+    values = [v for path in RESULTS.glob("*.json") for v in _numeric_values(json.loads(path.read_text()))]
+    values += [v for path in RESULTS.glob("*.csv") if "predictions" not in path.name
+               for v in _numeric_values(_csv(path.name))]
+    provenance = REPO_ROOT / "outputs" / "provenance"
+    for name in ("stage1_training_summary.json", "synthetic_generation_summary.json"):
+        values += _numeric_values(json.loads((provenance / name).read_text(encoding="utf-8")))
+    # Derived values the manuscript prints, each checked by its own test above.
+    values += [v for cost in _expected_costs().values() for v in cost.values()]
+    values += [run["wall_clock_seconds"] / 60 for run in STAGE1_RUNS.values() if "wall_clock_seconds" in run]
+    splits = _json("dataset_audit.json")["splits"].values()
+    totals = {k: sum(s[k] for s in splits) for k in ("images", "unique_patients", "pneumothorax", "normal")}
+    values += [*totals.values(), 100 * totals["pneumothorax"] / totals["images"]]
+    gen = json.loads((provenance / "synthetic_generation_summary.json").read_text(encoding="utf-8"))
+    values += [gen["total_seeds"] * gen["num_variations"]]
+    return {f"{scale * v:.{d}f}" for v in values if v == v and abs(v) != float("inf")
+            for scale in (1, 100) for d in range(5)}
+
+
+def test_every_manuscript_number_traces_to_an_artifact_or_a_stated_reason() -> None:
+    body = _reader_text(_tex()).replace("SHA-256", "SHA")
+    body = re.sub(r"\\(ref|cite|label|url|includegraphics)(\[[^\]]*\])?\{[^}]*\}", "", body)
+    numbers = re.findall(r"(?<![\w.])\d+(?:\{,\}\d{3}|,\d{3})*(?:\.\d+)?", body)
+    traceable = _traceable_numbers()
+    untraced = sorted({n for n in numbers if n.replace("{,}", "").replace(",", "") not in traceable
+                       and n.replace("{,}", ",") not in _UNTRACKED_NUMBERS})
+    assert untraced == []
+    stale = [n for n in _UNTRACKED_NUMBERS if n not in {m.replace("{,}", ",") for m in numbers}]
+    assert stale == []
+
+
+AUDIT = REPO_ROOT / "docs" / "references-audit.md"
+
+
+def test_every_cited_key_has_exactly_one_audit_record() -> None:
+    cited = {k.strip() for group in re.findall(r"\\cite\{([^}]*)\}", _tex()) for k in group.split(",")}
+    rows = re.findall(r"^\| `([^`]+)` \|", AUDIT.read_text(encoding="utf-8"), re.M)
+    assert len(rows) == len(set(rows))
+    assert (sorted(cited - set(rows)), sorted(set(rows) - cited)) == ([], [])

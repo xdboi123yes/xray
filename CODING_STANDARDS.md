@@ -12,7 +12,7 @@ Experiment parameters (generation strength, escalation rate, thresholds, pass co
 
 ## Citations match their source
 
-For every added or changed `\cite` in `paper/`, the ticket's audit record names the cited work and its DOI, and the citing sentence claims only what that work's abstract supports. Flag a citation whose sentence overstates the source (a review cited as an empirical result, a sepsis study cited for chest radiographs) or a bib entry no audit record covers. `python -m scripts.verify_references doi <DOI>` prints the record and abstract to check against.
+For every added or changed `\cite` in `paper/`, the key's row in `docs/references-audit.md` names the cited work and its DOI and states what the sentence cites it for, and the citing sentence claims only what that work's abstract supports. A row whose "Cited for" no longer matches the sentence is stale. Flag a citation whose sentence overstates the source (a review cited as an empirical result, a CT study cited for radiograph benchmarks). `python -m scripts.verify_references doi <DOI>` prints the record and abstract to check against.
 
 ## Manuscript numbers trace to an artifact
 

@@ -45,3 +45,5 @@ Scripts write a `source` record with every result: a `"source"` key inside JSON 
 | `routing_grid_val.csv` | `val_predictions.csv` (Ark+) | simulated per grid cell | single pass | raw |
 | `order_sensitivity.json` | `tiered_predictions.csv` | simulated dynamic, τ₀ = 0.75 | single pass | raw; `expected_single_pass_ms` uses pre-rerun latencies (5.4 / 17.2 ms), not the L4 benchmark |
 | `conformal_calibration_summary.json` | `val.csv` → `calibration.csv`; EfficientNet-B4 | n/a | MC 20 × TTA 10 | T = 1.576 fitted on val, q̂ on calibration |
+| Expected per-image cost, Section 5.7 (derived, checked by `tests/unit/test_manuscript.py`) | `benchmark_latency.json` × A13 `percent_tier2` (43.897%) | Tier 1 on every image + escalation rate × Tier 2 | single pass, or MC 20 × TTA 10 (200 passes) | n/a |
+| `selective_comparison.json` (`scripts/selective_comparison.py`), Section 5.2 "Where escalation helps" | `tiered_predictions.csv` | static τ = 0.75 (15.7% escalation on test) | Tier 2 single pass | raw (`tier1_prob`, `tier2_prob`, `tiered_prob`); decisions at 0.50 |
