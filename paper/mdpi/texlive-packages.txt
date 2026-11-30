@@ -6,6 +6,7 @@ caption
 changepage
 cleveref
 colortbl
+draftwatermark
 enotez
 enumitem
 fancyhdr
