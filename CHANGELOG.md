@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- The patient-disjoint rerun is the only manuscript (`paper/`); the pre-rerun fallback package and
+  every "Track A/B" name are gone. The Transformer Tier 2 is reported as Swin-B (ImageNet-initialised),
+  which is how the rerun trained it (`docs/adr/0003-one-rerun-paper-and-swin-b-tier2.md`).
+- One `requirements.txt` and one `config.yaml`; `config.yaml` `runs:` records every checkpoint's
+  training hyperparameters, and the manuscript's training protocol and Table 3 now match them.
+- `notebooks/reproduce_on_colab.ipynb` replaces the 49-cell production notebook: it rebuilds the splits,
+  downloads or retrains the checkpoints, and runs Stage 2.
+
+### Added
+- `scripts/run_stage1.py` (splits, synthetic batches, training, routing threshold, Stage 1 summary) on
+  the resumable runner shared with Stage 2 (`scripts/pipeline.py`), and `scripts/train.py --run <name>`.
+- `scripts/release_assets.py fetch` downloads the release, verifies every SHA-256, and installs it.
+- The split builder writes the provenance-format split manifest; the metadata alone rebuilds the
+  paper's splits byte for byte.
+
+### Removed
+- ONNX export, the analysis notebooks, the thesis table/report scripts, the ablation runner, the
+  per-tier training scripts, the Ark+ downloader, unused test fixtures (84 MB), `PLAN.md`, and the
+  environment-specific config overlays.
+
 ### Added
 - Genuine, reproducible thesis tables generated from the evaluation artifacts
   (`scripts/build_thesis_tables.py`): the A1–A15 ablation table, the

@@ -1,36 +1,91 @@
+# TCR-P configuration: every hyperparameter behind the reported results.
+# src/tcrp/config.py loads this file; XRAY_<SECTION>__<KEY> environment variables override it.
+
 model:
   tier1_backbone: mobilenet_v2
   tier2_backbone: efficientnet_b4
-  confidence_threshold: 0.75
-  threshold_window_size: 50
-  threshold_delta: 0.05
+  confidence_threshold: 0.75      # static routing threshold of the single-pass cascade exports
+  threshold_window_size: 50       # W, rolling window of Tier 1 confidences
+  threshold_delta: 0.05           # deadband step of the dynamic threshold
   mc_dropout_passes: 20
   tta_passes: 10
 
+# Defaults shared by every training run; a run below overrides any of them.
 training:
   batch_size: 32
-  lr_backbone: 1e-4
-  lr_head: 1e-3
+  lr_backbone: 1.0e-4
+  lr_head: 1.0e-3
   epochs: 50
   early_stopping_patience: 7
   seed: 42
+  num_workers: 8
+
+# The eight checkpoints the paper reports (Table 9 and the ablation rows that train their own model).
+# `checkpoint` is the stable path evaluation scripts load; training writes outputs/models/<run_name>/.
+runs:
+  tier1:
+    backbone: mobilenet_v2
+    run_name: Tier1_MobileNetV2_Colab
+    use_synthetic: false
+    checkpoint: outputs/models/best_tier1_mobilenet.pth
+  tier2_efficientnet:
+    backbone: efficientnet_b4
+    run_name: Tier2_EfficientNetB4_Colab
+    batch_size: 16
+    lr_backbone: 5.0e-5
+    lr_head: 5.0e-4
+    checkpoint: outputs/models/best_tier2_efficientnet.pth
+  tier2_ark_plus:
+    backbone: ark_plus
+    run_name: Tier2_ArkPlus_Colab
+    batch_size: 12
+    lr_backbone: 2.0e-5
+    lr_head: 2.0e-4
+    epochs: 40
+    early_stopping_patience: 8
+    checkpoint: outputs/models/best_tier2_ark_plus.pth
+  A8:
+    backbone: efficientnet_b4
+    run_name: A8_NoSynthetic
+    use_synthetic: false
+  A9:
+    backbone: efficientnet_b4
+    run_name: A9_NoAugmentation
+    use_synthetic: false
+    use_classical_augmentation: false
+  A11:
+    backbone: ark_plus
+    run_name: A11_ArkPlus_Only_NoMCTTA
+  A12:
+    backbone: ark_plus
+    run_name: A12_ArkPlus_Only_MC_TTA
+  A15:
+    backbone: ark_plus
+    run_name: A15_Mixup_Cutmix
+    use_mixup_cutmix: true
 
 data:
   image_size: 224
-  train_split: 0.70
-  val_split: 0.15
+  train_split: 0.70               # share of patients
+  val_split: 0.15                 # development share, split into Validation and Calibration
   test_split: 0.15
+  calibration_fraction: 0.30      # share of development patients reserved for conformal q-hat
+  max_ratio: 5                    # No Finding radiographs per pneumothorax radiograph
   synthetic_augmentation: true
 
+# Stable Diffusion img2img synthetic pneumothorax batches (Tier 2 training only).
 augmentation:
+  seed_scope: all                 # isolated and comorbid pneumothorax training seeds
+  batch_size: 200                 # real seeds per FID-gated batch
+  num_variations: 3
+  strength: 0.15
   fid_threshold: 50.0
   sd_num_inference_steps: 50
   sd_guidance_scale: 7.5
 
 evaluation:
   conformal_coverage: 0.95
-  ece_bins: 10
-  calibration_temperature: 1.0
+  ece_bins: 15
 
 paths:
   data_raw: data/raw
@@ -40,5 +95,4 @@ paths:
   models: outputs/models
   results: outputs/results
   figures: outputs/figures
-  thesis_figures: thesis/figures
   logs: logs

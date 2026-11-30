@@ -1,9 +1,14 @@
-"""Data preprocessing with mutually exclusive patient-level splits.
+"""Build the four-way Patient-Disjoint Partition of NIH ChestX-ray14.
 
-Splits NIH ChestX-ray14 data into train/validation/calibration/test sets.
-Filters for Pneumothorax and No Finding classes.
-Caps No Finding at 5:1 ratio relative to Pneumothorax.
-Saves image_dir.txt for downstream use.
+Writes ``train.csv``, ``val.csv``, ``calibration.csv`` and ``test.csv`` to ``data/processed/`` and
+the split manifest (counts, zero patient overlap, SHA-256 of each CSV) to
+``outputs/provenance/split_manifest.json``. Split ratios, seed, class cap and calibration share come
+from ``config.yaml``. The NIH release is complete, so ``--metadata-only`` reproduces the paper's
+splits from ``Data_Entry_2017.csv`` without the images; it writes its manifest beside the splits,
+leaving the paper's pinned provenance manifest untouched.
+
+    python -m scripts.preprocess --image-dir data/raw/images
+    python -m scripts.preprocess --metadata-only
 """
 
 from __future__ import annotations
@@ -12,193 +17,78 @@ import argparse
 import os
 import sys
 
-# Add project root to sys.path to support standalone execution
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 
-import pandas as pd
-from sklearn.model_selection import train_test_split
+from tcrp.config import get_settings
+from tcrp.data.splits import SplitSummary, build_patient_disjoint_splits
 
-from config.settings import get_settings
+RAW_CSV = "data/raw/Data_Entry_2017.csv"
+PROCESSED_DIR = "data/processed"
+SPLIT_MANIFEST = "outputs/provenance/split_manifest.json"
 
 
 def split_data(
     csv_path: str,
     image_dir: str,
     output_dir: str,
-    train_split: float,
-    val_split: float,
-    test_split: float,
-    seed: int,
-    max_ratio: int = 5,
-) -> None:
-    """Split NIH data by patient into train/validation/calibration/test sets.
-
-    Args:
-        csv_path: Path to Data_Entry_2017.csv.
-        image_dir: Single directory containing all images.
-        output_dir: Where to save train.csv, val.csv, test.csv.
-        train_split: Train ratio.
-        val_split: Val ratio.
-        test_split: Test ratio.
-        seed: Random seed.
-        max_ratio: Max ratio of No Finding to Pneumothorax.
-    """
-    print(f"Loading data from {csv_path}...")
-    df = pd.read_csv(csv_path)
-
-    # Filter: Pneumothorax (str.contains for multi-label) + No Finding (exact)
-    mask_pneumo = df["Finding Labels"].str.contains("Pneumothorax", na=False)
-    mask_normal = df["Finding Labels"] == "No Finding"
-    df_filtered = df[mask_pneumo | mask_normal].copy()
-
-    # Create binary label
-    df_filtered["Label"] = df_filtered["Finding Labels"].apply(
-        lambda x: 1 if "Pneumothorax" in str(x) else 0
+    manifest_path: str = SPLIT_MANIFEST,
+    verify_images: bool = True,
+    min_images: int | None = None,
+    min_positives: int | None = None,
+) -> SplitSummary:
+    """Build the splits with the ``config.yaml`` protocol and fail on an incomplete image set."""
+    data, seed = get_settings().data, get_settings().training.seed
+    summary = build_patient_disjoint_splits(
+        csv_path=csv_path,
+        image_dir=image_dir,
+        output_dir=output_dir,
+        train_split=data.train_split,
+        val_split=data.val_split,
+        test_split=data.test_split,
+        seed=seed,
+        max_ratio=data.max_ratio,
+        calibration_fraction=data.calibration_fraction,
+        verify_images=verify_images,
+        manifest_path=manifest_path,
     )
-
-    print(
-        f"Before balancing: {len(df_filtered)} total | "
-        f"Pneumothorax: {(df_filtered['Label']==1).sum()} | "
-        f"No Finding: {(df_filtered['Label']==0).sum()}"
-    )
-
-    # Cap No Finding at max_ratio:1 relative to Pneumothorax
-    n_pneumo = (df_filtered["Label"] == 1).sum()
-    max_normal = n_pneumo * max_ratio
-
-    df_pneumo = df_filtered[df_filtered["Label"] == 1]
-    df_normal = df_filtered[df_filtered["Label"] == 0]
-
-    if len(df_normal) > max_normal:
-        df_normal = df_normal.sample(n=max_normal, random_state=seed)
-        print(f"Capping No Finding to {max_normal} (5:1 ratio)")
-
-    df_filtered = pd.concat([df_pneumo, df_normal], ignore_index=True)
-
-    # Check image existence
-    if os.path.exists(image_dir):
-        print(f"Checking image existence in {image_dir}...")
-        existing_files = set(os.listdir(image_dir))
-        df_filtered["exists"] = df_filtered["Image Index"].isin(existing_files)
-        n_missing = (~df_filtered["exists"]).sum()
-        if n_missing > 0:
-            print(f"Warning: {n_missing} images not found in {image_dir}, skipping them.")
-        df_filtered = df_filtered[df_filtered["exists"]].drop(columns=["exists"])
-        print(f"Found {len(df_filtered)} images with verified existence.")
-    else:
-        print(f"Warning: {image_dir} not found. Proceeding without verifying image existence.")
-
-    if len(df_filtered) == 0:
-        print("Error: No images found to process.")
-        return
-
-    print(
-        f"\nAfter balancing: {len(df_filtered)} total | "
-        f"Pneumothorax: {(df_filtered['Label']==1).sum()} | "
-        f"No Finding: {(df_filtered['Label']==0).sum()}"
-    )
-
-    # NIH image names begin with the eight-digit patient identifier. Splitting
-    # rows directly leaks patients with multiple radiographs across partitions.
-    df_filtered["Patient ID"] = df_filtered["Image Index"].str.split("_").str[0]
-    patient_labels = (
-        df_filtered.groupby("Patient ID", as_index=False)["Label"]
-        .max()
-        .rename(columns={"Label": "Patient Label"})
-    )
-
-    # Stratify patients, then map every image from one patient to one partition.
-    val_test_ratio = val_split + test_split
-    train_patients, val_test_patients = train_test_split(
-        patient_labels,
-        test_size=val_test_ratio,
-        random_state=seed,
-        stratify=patient_labels["Patient Label"],
-    )
-
-    # Separate test patients from the development patients.
-    test_ratio_of_val_test = test_split / val_test_ratio
-    development_patients, test_patients = train_test_split(
-        val_test_patients,
-        test_size=test_ratio_of_val_test,
-        random_state=seed,
-        stratify=val_test_patients["Patient Label"],
-    )
-
-    # Reserve 30% of development patients for calibration. This matches the
-    # previous intended calibration size without overlapping validation.
-    val_patients, calibration_patients = train_test_split(
-        development_patients,
-        test_size=0.30,
-        random_state=seed,
-        stratify=development_patients["Patient Label"],
-    )
-
-    def images_for(patients: pd.DataFrame) -> pd.DataFrame:
-        return df_filtered[df_filtered["Patient ID"].isin(patients["Patient ID"])]
-
-    train_df = images_for(train_patients)
-    val_df = images_for(val_patients)
-    calibration_df = images_for(calibration_patients)
-    test_df = images_for(test_patients)
-
-    # Save CSVs with required columns
-    os.makedirs(output_dir, exist_ok=True)
-    cols_to_save = ["Image Index", "Finding Labels", "Label"]
-
-    for name, split_df in [
-        ("train", train_df),
-        ("val", val_df),
-        ("calibration", calibration_df),
-        ("test", test_df),
-    ]:
-        out_path = os.path.join(output_dir, f"{name}.csv")
-        split_df[cols_to_save].to_csv(out_path, index=False)
-        n_p = (split_df["Label"] == 1).sum()
-        n_n = (split_df["Label"] == 0).sum()
-        print(
-            f"  {name:5s}: {len(split_df):6d} samples | Pneumo: {n_p} | Normal: {n_n} → {out_path}"
+    rows, positives = summary.totals["rows"], summary.totals["positives"]
+    if min_images is not None and rows < min_images:
+        raise ValueError(f"Incomplete dataset in '{image_dir}': matched {rows} images, expected at least {min_images}.")
+    if min_positives is not None and positives < min_positives:
+        raise ValueError(
+            f"Incomplete dataset in '{image_dir}': matched {positives} pneumothorax images, "
+            f"expected at least {min_positives}."
         )
-
-    # Save image_dir to txt for downstream use
-    image_dir_txt = os.path.join(output_dir, "image_dir.txt")
-    with open(image_dir_txt, "w") as f:
-        f.write(image_dir)
-    print(f"\nImage directory saved to {image_dir_txt}: {image_dir}")
+    for name, counts in summary.splits.items():
+        print(f"  {name:11s}: {counts.rows:6d} images ({counts.patients:5d} patients), "
+              f"{counts.positives} pneumothorax, {counts.negatives} No Finding")
+    print(f"Verified zero patient overlap: {summary.pairwise_patient_overlaps} -> {manifest_path}")
+    return summary
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Preprocess NIH ChestX-ray14 data")
-    parser.add_argument(
-        "--image-dir",
-        type=str,
-        default=None,
-        help="Directory containing all images (default: data/raw/images)",
-    )
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--image-dir", default=None, help="Flat folder of NIH PNGs (default: config paths.image_dir).")
+    parser.add_argument("--metadata-only", action="store_true",
+                        help="Do not check the images on disk (the NIH release is complete).")
+    parser.add_argument("--manifest", default=None,
+                        help=f"Split manifest path (default: {SPLIT_MANIFEST}; with --metadata-only, data/processed/).")
+    parser.add_argument("--min-images", type=int, default=None, help="Fail below this many matched images.")
+    parser.add_argument("--min-positives", type=int, default=None, help="Fail below this many pneumothorax images.")
     args = parser.parse_args()
 
-    config = get_settings()
-
-    raw_csv = "data/raw/Data_Entry_2017.csv"
-    processed_dir = "data/processed/"
-
-    image_dir = args.image_dir or config.paths.image_dir
-
-    if not os.path.exists(raw_csv):
-        print(f"Error: {raw_csv} not found.")
-        print(
-            "Please download the NIH ChestX-ray14 dataset and place 'Data_Entry_2017.csv' in 'data/raw/'."
-        )
-    else:
-        split_data(
-            csv_path=raw_csv,
-            image_dir=image_dir,
-            output_dir=processed_dir,
-            train_split=config.data.train_split,
-            val_split=config.data.val_split,
-            test_split=config.data.test_split,
-            seed=config.training.seed,
-        )
+    if not os.path.exists(RAW_CSV):
+        sys.exit(f"{RAW_CSV} not found: download NIH ChestX-ray14 and place its metadata CSV there.")
+    default_manifest = f"{PROCESSED_DIR}/split_manifest.json" if args.metadata_only else SPLIT_MANIFEST
+    split_data(
+        csv_path=RAW_CSV,
+        image_dir=args.image_dir or get_settings().paths.image_dir,
+        output_dir=PROCESSED_DIR,
+        manifest_path=args.manifest or default_manifest,
+        verify_images=not args.metadata_only,
+        min_images=args.min_images,
+        min_positives=args.min_positives,
+    )
 
 
 if __name__ == "__main__":

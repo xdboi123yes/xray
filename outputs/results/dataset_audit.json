@@ -1,0 +1,53 @@
+{
+  "raw_nih": {
+    "total_images": 112120,
+    "total_patients": 30805,
+    "pneumothorax_all_images": 5302,
+    "pneumothorax_all_patients": 1487,
+    "pneumothorax_only_images": 2194,
+    "pneumothorax_comorbid_images": 3108,
+    "no_finding_images": 60361,
+    "no_finding_patients": 24907,
+    "excluded_other_pathology_images": 46457,
+    "excluded_other_pathology_patients": 14141
+  },
+  "splits": {
+    "train": {
+      "images": 22234,
+      "unique_patients": 10549,
+      "pneumothorax": 3609,
+      "normal": 18625,
+      "prevalence_pct": 16.23
+    },
+    "val": {
+      "images": 3259,
+      "unique_patients": 1582,
+      "pneumothorax": 546,
+      "normal": 2713,
+      "prevalence_pct": 16.75
+    },
+    "calibration": {
+      "images": 1469,
+      "unique_patients": 679,
+      "pneumothorax": 229,
+      "normal": 1240,
+      "prevalence_pct": 15.59
+    },
+    "test": {
+      "images": 4850,
+      "unique_patients": 2261,
+      "pneumothorax": 918,
+      "normal": 3932,
+      "prevalence_pct": 18.93
+    }
+  },
+  "pairwise_patient_overlaps": {
+    "train_vs_val": 0,
+    "train_vs_calibration": 0,
+    "train_vs_test": 0,
+    "val_vs_calibration": 0,
+    "val_vs_test": 0,
+    "calibration_vs_test": 0
+  },
+  "strictly_patient_disjoint": true
+}

@@ -1,0 +1,175 @@
+{
+  "run_name": "A14b_CheXpert_Large_ZeroShot",
+  "tier2_backbone": "ark_plus",
+  "evaluation_dataset": "data/processed/chexpert_large_test.csv",
+  "n_images": 4000,
+  "n_patients": 4000,
+  "n_positive": 800,
+  "prevalence": 0.2,
+  "percent_tier2": 72.875,
+  "avg_inference_time_ms": 3585.9624119967307,
+  "metrics": {
+    "accuracy": 0.66875,
+    "auc_roc": 0.77628046875,
+    "sensitivity": 0.81125,
+    "specificity": 0.633125,
+    "f1": 0.4948532215020968,
+    "precision": 0.356006582556226,
+    "mcc": 0.3569004141229659,
+    "ece": 0.1693174194395542,
+    "brier": 0.2599888963617527,
+    "nll": 0.8797896238585966
+  },
+  "confidence_intervals": {
+    "accuracy_wilson_95ci": [
+      0.6540084715494895,
+      0.6831677163402362
+    ],
+    "sensitivity_wilson_95ci": [
+      0.7826706869585698,
+      0.8368544626033969
+    ],
+    "specificity_wilson_95ci": [
+      0.6162761533277651,
+      0.6496546085251057
+    ],
+    "auc_patient_bootstrap_95ci": [
+      0.7584841064638344,
+      0.7942835083578502
+    ]
+  },
+  "threshold_analysis": {
+    "thr_0.50": {
+      "accuracy": 0.66875,
+      "auc_roc": 0.77628046875,
+      "sensitivity": 0.81125,
+      "specificity": 0.633125,
+      "f1": 0.4948532215020968,
+      "precision": 0.356006582556226,
+      "mcc": 0.3569004141229659
+    },
+    "thr_0.70": {
+      "accuracy": 0.727,
+      "auc_roc": 0.77628046875,
+      "sensitivity": 0.72625,
+      "specificity": 0.7271875,
+      "f1": 0.515527950310559,
+      "precision": 0.3995873452544704,
+      "mcc": 0.37707350152452
+    },
+    "thr_0.80": {
+      "accuracy": 0.75225,
+      "auc_roc": 0.77628046875,
+      "sensitivity": 0.65875,
+      "specificity": 0.775625,
+      "f1": 0.5154034229828851,
+      "precision": 0.42329317269076305,
+      "mcc": 0.3752660943637464
+    },
+    "thr_0.90": {
+      "accuracy": 0.774,
+      "auc_roc": 0.77628046875,
+      "sensitivity": 0.5,
+      "specificity": 0.8425,
+      "f1": 0.4694835680751174,
+      "precision": 0.4424778761061947,
+      "mcc": 0.3275637748157443
+    }
+  },
+  "youden_threshold": 0.7044002413749695,
+  "operating_points": {
+    "default_0.50": {
+      "threshold": 0.5,
+      "tp": 649,
+      "fn": 151,
+      "tn": 2026,
+      "fp": 1174,
+      "sensitivity": 0.81125,
+      "specificity": 0.633125,
+      "fnr": 0.18875,
+      "accuracy": 0.66875,
+      "sensitivity_wilson_95ci": [
+        0.7826706869585698,
+        0.8368544626033969
+      ],
+      "specificity_wilson_95ci": [
+        0.6162761533277651,
+        0.6496546085251057
+      ],
+      "accuracy_wilson_95ci": [
+        0.6540084715494895,
+        0.6831677163402362
+      ]
+    },
+    "nih_val_youden": {
+      "threshold": 0.5481541752815247,
+      "tp": 631,
+      "fn": 169,
+      "tn": 2111,
+      "fp": 1089,
+      "sensitivity": 0.78875,
+      "specificity": 0.6596875,
+      "fnr": 0.21125,
+      "accuracy": 0.6855,
+      "sensitivity_wilson_95ci": [
+        0.7591180746800564,
+        0.8156221243111655
+      ],
+      "specificity_wilson_95ci": [
+        0.6430882366312874,
+        0.6759038274692218
+      ],
+      "accuracy_wilson_95ci": [
+        0.670938775559927,
+        0.6997052709795939
+      ]
+    },
+    "in_sample_youden": {
+      "threshold": 0.7044002413749695,
+      "tp": 580,
+      "fn": 220,
+      "tn": 2335,
+      "fp": 865,
+      "sensitivity": 0.725,
+      "specificity": 0.7296875,
+      "fnr": 0.275,
+      "accuracy": 0.72875,
+      "sensitivity_wilson_95ci": [
+        0.6930387592654921,
+        0.7548107464419538
+      ],
+      "specificity_wilson_95ci": [
+        0.714031130791041,
+        0.7447930709973629
+      ],
+      "accuracy_wilson_95ci": [
+        0.7147571972705965,
+        0.7423038574243651
+      ]
+    },
+    "recalibrated_from_reference": {
+      "threshold": 0.9097678065299988,
+      "tp": 390,
+      "fn": 410,
+      "tn": 2725,
+      "fp": 475,
+      "sensitivity": 0.4875,
+      "specificity": 0.8515625,
+      "fnr": 0.5125,
+      "accuracy": 0.77875,
+      "sensitivity_wilson_95ci": [
+        0.45300577929930336,
+        0.5221136926058387
+      ],
+      "specificity_wilson_95ci": [
+        0.8388227752322901,
+        0.8634591662805728
+      ],
+      "accuracy_wilson_95ci": [
+        0.7656224577333041,
+        0.7913426526326875
+      ],
+      "reference": "outputs/results/A14_CheXpert_ZeroShot.json"
+    }
+  }
+}

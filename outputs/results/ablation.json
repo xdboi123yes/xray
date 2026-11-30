@@ -10,9 +10,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.9187842673991806,
-      "accuracy": 0.8487007544006706,
-      "ece": 0.07356702186520256
+      "auc_roc": 0.9200277262481797,
+      "accuracy": 0.8472164948453609,
+      "ece": 0.05255289098649566
     }
   },
   {
@@ -26,9 +26,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.9101206149194345,
-      "accuracy": 0.8524727577535625,
-      "ece": 0.0860167583810397
+      "auc_roc": 0.8962732742017345,
+      "accuracy": 0.8647422680412371,
+      "ece": 0.058664425183170686
     }
   },
   {
@@ -42,9 +42,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.9136783359663979,
-      "accuracy": 0.8707041072925398,
-      "ece": 0.08904820805523243
+      "auc_roc": 0.9191001934853291,
+      "accuracy": 0.8507216494845361,
+      "ece": 0.054804989044759604
     }
   },
   {
@@ -58,9 +58,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.903542539412945,
-      "accuracy": 0.8805532271584241,
-      "ece": 0.0741903670850364
+      "auc_roc": 0.914741509806138,
+      "accuracy": 0.8579381443298969,
+      "ece": 0.04641942349817828
     }
   },
   {
@@ -74,9 +74,25 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.9086557453786949,
-      "accuracy": 0.8887259010896899,
-      "ece": 0.05544393999878343
+      "auc_roc": 0.9126340600668887,
+      "accuracy": 0.8552577319587629,
+      "ece": 0.04673647806126027
+    }
+  },
+  {
+    "ablation_id": "A5b",
+    "name": "Tiered + TTA Only",
+    "description": "Dynamic tiered cascade adding test-time augmentation only (no MC dropout).",
+    "tier1": "MobileNetV2",
+    "tier2": "EfficientNetB4",
+    "routing": "Dynamic Threshold",
+    "uncertainty": "TTA Only",
+    "run_id": "",
+    "provenance": "evaluation_json",
+    "metrics": {
+      "auc_roc": 0.9131482478828539,
+      "accuracy": 0.8527835051546392,
+      "ece": 0.04961751737500664
     }
   },
   {
@@ -90,9 +106,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.9110936627747915,
-      "accuracy": 0.8880972338642079,
-      "ece": 0.05008272774211521
+      "auc_roc": 0.913444127509713,
+      "accuracy": 0.8560824742268042,
+      "ece": 0.046085130726163534
     }
   },
   {
@@ -106,9 +122,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.9113919186264416,
-      "accuracy": 0.8874685666387259,
-      "ece": 0.05035680925906053
+      "auc_roc": 0.9147099271493384,
+      "accuracy": 0.8571134020618557,
+      "ece": 0.03495100284262531
     }
   },
   {
@@ -122,9 +138,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.909961207762243,
-      "accuracy": 0.8872590108968986,
-      "ece": 0.08116553862456606
+      "auc_roc": 0.9194650562836189,
+      "accuracy": 0.8612371134020619,
+      "ece": 0.048017976655628236
     }
   },
   {
@@ -138,9 +154,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.9010859612583676,
-      "accuracy": 0.8868398994132439,
-      "ece": 0.09322013438047723
+      "auc_roc": 0.912346214624654,
+      "accuracy": 0.8385567010309278,
+      "ece": 0.03956060467209511
     }
   },
   {
@@ -154,9 +170,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.9134735420491726,
-      "accuracy": 0.8269069572506287,
-      "ece": 0.05169831749201878
+      "auc_roc": 0.9064886014313038,
+      "accuracy": 0.8515463917525773,
+      "ece": 0.023320237400786436
     }
   },
   {
@@ -170,9 +186,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.9095498803655611,
-      "accuracy": 0.8830678960603521,
-      "ece": 0.017948449268072132
+      "auc_roc": 0.917584918561072,
+      "accuracy": 0.885979381443299,
+      "ece": 0.04459813271418751
     }
   },
   {
@@ -186,9 +202,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.9151204330561103,
-      "accuracy": 0.7321877619446773,
-      "ece": 0.10105018423868645
+      "auc_roc": 0.9180754193844374,
+      "accuracy": 0.8630927835051546,
+      "ece": 0.009233284248423186
     }
   },
   {
@@ -202,8 +218,8 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.9227912699278713,
-      "accuracy": 0.8281642917015927,
+      "auc_roc": 0.9259810570549006,
+      "accuracy": 0.8682474226804123,
       "ece": null
     }
   },
@@ -218,9 +234,25 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.7956043956043956,
-      "accuracy": 0.3415841584158416,
-      "ece": null
+      "auc_roc": 0.7076923076923076,
+      "accuracy": 0.43564356435643564,
+      "ece": 0.42086278684068434
+    }
+  },
+  {
+    "ablation_id": "A14b",
+    "name": "Zero-Shot CheXpert (Expanded)",
+    "description": "A13 evaluated zero-shot on an expanded patient-disjoint CheXpert cohort (definitive-label frontals, one image per patient).",
+    "tier1": "MobileNetV2",
+    "tier2": "Ark+ Swin",
+    "routing": "Dynamic Threshold",
+    "uncertainty": "MC + TTA + Conformal",
+    "run_id": "",
+    "provenance": "evaluation_json",
+    "metrics": {
+      "auc_roc": 0.77628046875,
+      "accuracy": 0.66875,
+      "ece": 0.1693174194395542
     }
   },
   {
@@ -234,9 +266,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.9236909398854736,
-      "accuracy": 0.8822296730930428,
-      "ece": 0.05995234428799836
+      "auc_roc": 0.9236303654501248,
+      "accuracy": 0.8905154639175258,
+      "ece": 0.04833636893207534
     }
   }
 ]

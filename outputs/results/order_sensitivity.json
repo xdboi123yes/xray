@@ -1,0 +1,251 @@
+{
+  "n_permutations": 10,
+  "params": {
+    "tau0": 0.75,
+    "window": 50,
+    "delta": 0.05
+  },
+  "random_order_summary": {
+    "referral_rate_pct": {
+      "mean": 43.736082474226805,
+      "std": 0.08349879064460579,
+      "min": 43.567010309278345,
+      "max": 43.876288659793815
+    },
+    "auc_roc": {
+      "mean": 0.9211186022956713,
+      "std": 0.00025146497305074243,
+      "min": 0.9207147875539953,
+      "max": 0.9216885861386489
+    },
+    "accuracy": {
+      "mean": 0.8709896907216494,
+      "std": 0.00025807537258443756,
+      "min": 0.8705154639175258,
+      "max": 0.871340206185567
+    },
+    "sensitivity": {
+      "mean": 0.8316993464052287,
+      "std": 0.000925747914595627,
+      "min": 0.8300653594771242,
+      "max": 0.8333333333333334
+    },
+    "specificity": {
+      "mean": 0.8801627670396744,
+      "std": 0.00016084830417947214,
+      "min": 0.8799593082400814,
+      "max": 0.8804679552390641
+    },
+    "f1": {
+      "mean": 0.7093416560511172,
+      "std": 0.0006251329082859568,
+      "min": 0.70817843866171,
+      "max": 0.7103064066852368
+    },
+    "expected_single_pass_ms": {
+      "mean": 12.92260618556701,
+      "std": 0.014361791990872556,
+      "min": 12.893525773195876,
+      "max": 12.946721649484537
+    }
+  },
+  "random_order_runs": [
+    {
+      "order": "random_seed_0",
+      "referral_rate_pct": 43.649484536082475,
+      "auc_roc": 0.9210677375957731,
+      "accuracy": 0.8709278350515464,
+      "sensitivity": 0.8311546840958606,
+      "specificity": 0.8802136317395728,
+      "f1": 0.7091078066914498,
+      "expected_single_pass_ms": 12.907711340206184,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    },
+    {
+      "order": "random_seed_1",
+      "referral_rate_pct": 43.7319587628866,
+      "auc_roc": 0.9207147875539953,
+      "accuracy": 0.8705154639175258,
+      "sensitivity": 0.8300653594771242,
+      "specificity": 0.8799593082400814,
+      "f1": 0.70817843866171,
+      "expected_single_pass_ms": 12.921896907216496,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    },
+    {
+      "order": "random_seed_2",
+      "referral_rate_pct": 43.79381443298969,
+      "auc_roc": 0.9211361666855054,
+      "accuracy": 0.8711340206185567,
+      "sensitivity": 0.8322440087145969,
+      "specificity": 0.8802136317395728,
+      "f1": 0.7097073850441245,
+      "expected_single_pass_ms": 12.932536082474227,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    },
+    {
+      "order": "random_seed_3",
+      "referral_rate_pct": 43.7319587628866,
+      "auc_roc": 0.9210128835076473,
+      "accuracy": 0.8707216494845361,
+      "sensitivity": 0.8311546840958606,
+      "specificity": 0.8799593082400814,
+      "f1": 0.7087784486762657,
+      "expected_single_pass_ms": 12.921896907216496,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    },
+    {
+      "order": "random_seed_4",
+      "referral_rate_pct": 43.876288659793815,
+      "auc_roc": 0.9210369860615206,
+      "accuracy": 0.8711340206185567,
+      "sensitivity": 0.8322440087145969,
+      "specificity": 0.8802136317395728,
+      "f1": 0.7097073850441245,
+      "expected_single_pass_ms": 12.946721649484537,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    },
+    {
+      "order": "random_seed_5",
+      "referral_rate_pct": 43.79381443298969,
+      "auc_roc": 0.9216885861386489,
+      "accuracy": 0.871340206185567,
+      "sensitivity": 0.8333333333333334,
+      "specificity": 0.8802136317395728,
+      "f1": 0.7103064066852368,
+      "expected_single_pass_ms": 12.932536082474227,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    },
+    {
+      "order": "random_seed_6",
+      "referral_rate_pct": 43.7319587628866,
+      "auc_roc": 0.9212184478176938,
+      "accuracy": 0.8711340206185567,
+      "sensitivity": 0.8322440087145969,
+      "specificity": 0.8802136317395728,
+      "f1": 0.7097073850441245,
+      "expected_single_pass_ms": 12.921896907216496,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    },
+    {
+      "order": "random_seed_7",
+      "referral_rate_pct": 43.75257731958763,
+      "auc_roc": 0.9211428156658842,
+      "accuracy": 0.8711340206185567,
+      "sensitivity": 0.8311546840958606,
+      "specificity": 0.8804679552390641,
+      "f1": 0.7094374709437471,
+      "expected_single_pass_ms": 12.925443298969071,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    },
+    {
+      "order": "random_seed_8",
+      "referral_rate_pct": 43.567010309278345,
+      "auc_roc": 0.9209297712529116,
+      "accuracy": 0.8707216494845361,
+      "sensitivity": 0.8311546840958606,
+      "specificity": 0.8799593082400814,
+      "f1": 0.7087784486762657,
+      "expected_single_pass_ms": 12.893525773195876,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    },
+    {
+      "order": "random_seed_9",
+      "referral_rate_pct": 43.7319587628866,
+      "auc_roc": 0.9212378406771322,
+      "accuracy": 0.8711340206185567,
+      "sensitivity": 0.8322440087145969,
+      "specificity": 0.8802136317395728,
+      "f1": 0.7097073850441245,
+      "expected_single_pass_ms": 12.921896907216496,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    }
+  ],
+  "drift_stress_tests": {
+    "original_order": {
+      "order": "original",
+      "referral_rate_pct": 43.896907216494846,
+      "auc_roc": 0.9217833341090477,
+      "accuracy": 0.8715463917525773,
+      "sensitivity": 0.8344226579520697,
+      "specificity": 0.8802136317395728,
+      "f1": 0.7109048723897912,
+      "expected_single_pass_ms": 12.950268041237113,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    },
+    "easy_to_hard_sorted": {
+      "order": "easy_to_hard",
+      "referral_rate_pct": 36.28865979381443,
+      "auc_roc": 0.921144477910979,
+      "accuracy": 0.8591752577319588,
+      "sensitivity": 0.8289760348583878,
+      "specificity": 0.8662258392675484,
+      "f1": 0.6902494331065759,
+      "expected_single_pass_ms": 11.641649484536082,
+      "tau_mean": 0.9127113402061855,
+      "tau_min": 0.5,
+      "tau_max": 0.95
+    },
+    "hard_to_easy_sorted": {
+      "order": "hard_to_easy",
+      "referral_rate_pct": 19.938144329896907,
+      "auc_roc": 0.9196889052897071,
+      "accuracy": 0.8503092783505155,
+      "sensitivity": 0.8333333333333334,
+      "specificity": 0.8542726347914548,
+      "f1": 0.6781914893617021,
+      "expected_single_pass_ms": 8.829360824742269,
+      "tau_mean": 0.8393917525773196,
+      "tau_min": 0.5,
+      "tau_max": 0.95
+    },
+    "negatives_then_positives": {
+      "order": "neg_then_pos",
+      "referral_rate_pct": 43.81443298969072,
+      "auc_roc": 0.9210203636105737,
+      "accuracy": 0.8707216494845361,
+      "sensitivity": 0.8311546840958606,
+      "specificity": 0.8799593082400814,
+      "f1": 0.7087784486762657,
+      "expected_single_pass_ms": 12.936082474226804,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    },
+    "positives_then_negatives": {
+      "order": "pos_then_neg",
+      "referral_rate_pct": 43.896907216494846,
+      "auc_roc": 0.9217833341090477,
+      "accuracy": 0.8715463917525773,
+      "sensitivity": 0.8344226579520697,
+      "specificity": 0.8802136317395728,
+      "f1": 0.7109048723897912,
+      "expected_single_pass_ms": 12.950268041237113,
+      "tau_mean": 0.9478762886597938,
+      "tau_min": 0.75,
+      "tau_max": 0.95
+    }
+  }
+}

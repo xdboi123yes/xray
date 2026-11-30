@@ -1,0 +1,32 @@
+{
+  "run_name": "A3_Tiered_Static",
+  "ablation_id": "A3",
+  "mode": "tiered",
+  "tier2_backbone": "efficientnet_b4",
+  "dataset": "nih",
+  "dynamic_threshold": false,
+  "weights_used": "outputs/models/best_tier2_efficientnet.pth",
+  "temperature_val_fitted": 1.0,
+  "percent_tier2": 2.350515463917526,
+  "avg_inference_time_ms": 9.092699178715343,
+  "flagged_for_review_rate": 0.0,
+  "mean_epistemic_var": 0.001943548983211242,
+  "mean_tta_var": 0.024742559755746664,
+  "metrics": {
+    "accuracy": 0.8507216494845361,
+    "auc_roc": 0.9191001934853291,
+    "sensitivity": 0.8464052287581699,
+    "specificity": 0.8517293997965412,
+    "f1": 0.6821773485513608,
+    "precision": 0.5713235294117647,
+    "mcc": 0.6088146687149847,
+    "ece": 0.054804989044759604,
+    "ece_class0": 0.11608003858996915,
+    "ece_class1": 0.11608003858996921,
+    "classwise_ece": 0.11608003858996918,
+    "brier": 0.11563171594361092,
+    "nll": 0.39818545736980676,
+    "calibration_slope": 0.6432669384449525,
+    "calibration_intercept": -1.400598295239249
+  }
+}

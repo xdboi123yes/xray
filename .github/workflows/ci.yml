@@ -2,12 +2,12 @@ name: CI Quality Gate
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, "rev/*" ]
   pull_request:
     branches: [ main, master ]
 
 jobs:
-  backend-and-frontend:
+  research-ci:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,13 +15,13 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: "3.12"
 
       - name: Cache pip packages
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('requirements*.txt') }}
+          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}
           restore-keys: |
             ${{ runner.os }}-pip-
 
@@ -29,15 +29,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install -r requirements-dev.txt
+          pip install -e . --no-build-isolation --no-deps
 
       - name: Ruff check
         run: |
-          ruff check core/ application/ infrastructure/ web/ tests/ scripts/
+          ruff check src/tcrp/ tests/ scripts/
 
       - name: Mypy static check
         run: |
-          mypy core/ application/ infrastructure/
+          mypy --explicit-package-bases src/tcrp/ scripts/preprocess.py scripts/generate_synthetics.py \
+            scripts/train.py scripts/pipeline.py scripts/run_stage1.py scripts/release_assets.py
 
       - name: Import boundary check
         run: |
@@ -47,29 +48,42 @@ jobs:
         run: |
           python scripts/check_comment_language.py
 
-      - name: i18n EN/TR key parity check
+      - name: Run unit, integration, and E2E tests with coverage
         run: |
-          python scripts/check_i18n_parity.py
+          pytest tests/ -v --cov=tcrp --cov-fail-under=72
 
-      - name: Run unit and integration tests with coverage
+      - name: Verify no raw print statements leak to production package
         run: |
-          pytest tests/ -v --cov=core --cov=application --cov-fail-under=72
+          ! grep -rn "^\s*print(" src/tcrp/
 
-      - name: Verify no raw print statements leak to production layers
-        run: |
-          ! grep -rn "^\s*print(" core/ application/ infrastructure/ web/
+  manuscript-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          node-version: 20
+          python-version: "3.12"
 
-      - name: Install frontend dependencies
-        run: |
-          cd web/frontend
-          npm ci
+      - name: Set up TinyTeX
+        uses: r-lib/actions/setup-tinytex@v2
+        env:
+          # Release paper/texlive-packages.txt was derived against.
+          TINYTEX_VERSION: "2026.11"
 
-      - name: Build frontend
+      - name: Install TeX packages and Ghostscript
         run: |
-          cd web/frontend
-          npm run build
+          sudo apt-get update
+          sudo apt-get install -y ghostscript
+          # The package repository can require a newer tlmgr than the pinned TinyTeX ships.
+          tlmgr update --self
+          tlmgr install $(grep -v '^#' paper/texlive-packages.txt)
+
+      - name: Build manuscripts and check citations
+        env:
+          TCRP_REQUIRE_PAPER_BUILD: "1"
+        run: |
+          pip install pytest
+          # --noconftest: tests/conftest.py imports torch, which this job does not need.
+          pytest --noconftest tests/unit/test_bibliography.py tests/unit/test_manuscript.py -v

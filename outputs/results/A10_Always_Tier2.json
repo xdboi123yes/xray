@@ -1,0 +1,29 @@
+{
+  "run_name": "A10_Always_Tier2",
+  "ablation_id": "A10",
+  "mode": "single_tier2",
+  "tier2_backbone": "efficientnet_b4",
+  "dataset": "nih",
+  "dynamic_threshold": false,
+  "weights_used": "outputs/models/best_tier2_efficientnet.pth",
+  "avg_inference_time_ms": 237.6279787181579,
+  "mean_epistemic_var": 0.0009902989088621278,
+  "mean_tta_var": 0.01253437066421006,
+  "metrics": {
+    "accuracy": 0.8515463917525773,
+    "auc_roc": 0.9064886014313038,
+    "sensitivity": 0.8017429193899782,
+    "specificity": 0.8631739572736521,
+    "f1": 0.6715328467153284,
+    "precision": 0.5777080062794349,
+    "mcc": 0.5918504502061612,
+    "ece": 0.023320237400786436,
+    "ece_class0": 0.10295258106380742,
+    "ece_class1": 0.10295258106380735,
+    "classwise_ece": 0.10295258106380739,
+    "brier": 0.10971746079395922,
+    "nll": 0.35747955034995066,
+    "calibration_slope": 0.7800624521993816,
+    "calibration_intercept": -1.1628470448981858
+  }
+}

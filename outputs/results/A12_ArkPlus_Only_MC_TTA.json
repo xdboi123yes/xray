@@ -1,0 +1,29 @@
+{
+  "run_name": "A12_ArkPlus_Only_MC_TTA",
+  "ablation_id": "A12",
+  "mode": "single_tier2",
+  "tier2_backbone": "ark_plus",
+  "dataset": "nih",
+  "dynamic_threshold": false,
+  "weights_used": "outputs/models/A12_ArkPlus_Only_MC_TTA/best_model.pth",
+  "avg_inference_time_ms": 656.4725270713727,
+  "mean_epistemic_var": 0.0007071124285701609,
+  "mean_tta_var": 0.00989607195513163,
+  "metrics": {
+    "accuracy": 0.8630927835051546,
+    "auc_roc": 0.9180754193844374,
+    "sensitivity": 0.8082788671023965,
+    "specificity": 0.8758901322482198,
+    "f1": 0.6908752327746741,
+    "precision": 0.6032520325203252,
+    "mcc": 0.6160055797505882,
+    "ece": 0.009233284248423186,
+    "ece_class0": 0.11058846144956183,
+    "ece_class1": 0.11058846144956182,
+    "classwise_ece": 0.11058846144956183,
+    "brier": 0.10217961878364122,
+    "nll": 0.3388267751112559,
+    "calibration_slope": 0.9297880052267634,
+    "calibration_intercept": -1.2103148996782744
+  }
+}

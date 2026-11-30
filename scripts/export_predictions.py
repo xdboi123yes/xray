@@ -26,14 +26,15 @@ import sys
 import numpy as np
 import pandas as pd
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 
-from config.settings import get_settings
-from core.augmentation.classical import ClassicalAugmentation
-from core.models.factory import ModelFactory
-from infrastructure.data.dataset import NIHChestXrayDataset
+from tcrp.config import get_settings
+from tcrp.data.augmentation import ClassicalAugmentation
+from tcrp.data.datasets import NIHChestXrayDataset, smoke_subset
+from tcrp.evaluation.provenance import result_source, write_source_sidecar
+from tcrp.models import ModelFactory
 
 
 def _load_weights(model: torch.nn.Module, path: str, device: torch.device) -> bool:
@@ -72,11 +73,15 @@ def _run_split(
     image_size: int,
     mc_passes: int,
     esc_threshold: float,
+    limit: int | None = None,
 ) -> pd.DataFrame:
     """Run both tiers over a split and return a per-image dataframe."""
-    transform = ClassicalAugmentation(image_size=image_size, is_training=False)._pipeline
+    transform = ClassicalAugmentation(image_size=image_size, is_training=False).pipeline
+    dataset: NIHChestXrayDataset | Subset = NIHChestXrayDataset(csv_file=csv_file, transform=transform)
+    if limit is not None:
+        dataset = smoke_subset(dataset, limit)
     loader = DataLoader(
-        NIHChestXrayDataset(csv_file=csv_file, transform=transform),
+        dataset,
         batch_size=1,
         shuffle=False,
     )
@@ -138,6 +143,12 @@ def main() -> None:
         "(defaults to config model.confidence_threshold).",
     )
     parser.add_argument("--output", default="outputs/results/tiered_predictions.csv")
+    parser.add_argument(
+        "--val-output",
+        default="outputs/results/val_predictions.csv",
+        help="Path to save per-image validation predictions (used for validation-only routing grid search).",
+    )
+    parser.add_argument("--limit", type=int, default=None, help="Evaluate only the first N images (smoke runs; never for reported numbers)")
     args = parser.parse_args()
 
     settings = get_settings()
@@ -148,6 +159,22 @@ def main() -> None:
         if args.confidence_threshold is not None
         else settings.model.confidence_threshold
     )
+
+    def _source(split_csv: str, temperature: float | None) -> dict[str, object]:
+        return result_source(
+            "scripts/export_predictions.py",
+            [split_csv, t1_path, t2_path],
+            tier2_backbone=args.tier2_backbone,
+            routing={"mode": "static", "tau": esc_threshold},
+            passes={"tier1_mc_for_uncertainty_column": args.mc_passes, "tier2": 1},
+            probabilities=(
+                "tiered_prob and prob_uncal raw softmax; prob_cal temperature-scaled "
+                f"(T={temperature:.3f}, fitted on val.csv)"
+                if temperature is not None
+                else "tiered_prob raw softmax"
+            ),
+            limit=args.limit,
+        )
 
     tier1 = ModelFactory.create("mobilenet_v2", num_classes=2, pretrained=False).to(device)
     tier2 = ModelFactory.create(args.tier2_backbone, num_classes=2, pretrained=False).to(device)
@@ -176,19 +203,24 @@ def main() -> None:
         raise SystemExit(f"{test_csv} not found — run preprocessing first.")
 
     print("Running both tiers over the test split...")
-    df = _run_split(test_csv, tier1, tier2, device, image_size, args.mc_passes, esc_threshold)
+    df = _run_split(test_csv, tier1, tier2, device, image_size, args.mc_passes, esc_threshold, args.limit)
 
-    # Temperature scaling: fit T on the validation split, apply to the test tiered probs.
+    # Temperature scaling: fit T strictly on the validation split, apply to test probs.
     if os.path.exists(val_csv):
         print("Fitting temperature on the validation split...")
         val_df = _run_split(
-            val_csv, tier1, tier2, device, image_size, args.mc_passes, esc_threshold
+            val_csv, tier1, tier2, device, image_size, args.mc_passes, esc_threshold, args.limit
         )
         eps = 1e-6
         v_logit = np.log(np.clip(val_df["tiered_prob"], eps, 1 - eps)) - np.log(
             np.clip(1 - val_df["tiered_prob"], eps, 1 - eps)
         )
         temperature = _fit_temperature(v_logit.to_numpy(), val_df["y_true"].to_numpy())
+        if args.val_output:
+            os.makedirs(os.path.dirname(args.val_output) or ".", exist_ok=True)
+            val_df.to_csv(args.val_output, index=False)
+            write_source_sidecar(args.val_output, _source(val_csv, None))
+            print(f"Wrote {len(val_df)} validation predictions to {args.val_output}")
     else:
         temperature = 1.0
     print(f"Temperature = {temperature:.3f}")
@@ -217,6 +249,7 @@ def main() -> None:
 
     os.makedirs(os.path.dirname(args.output), exist_ok=True)
     df.to_csv(args.output, index=False)
+    write_source_sidecar(args.output, _source(test_csv, temperature))
     print(f"\nWrote {len(df)} real per-image predictions to {args.output}")
     print(f"  Escalated to Tier 2: {int(df['escalated'].sum())} / {len(df)}")
     print(f"  Columns: {list(df.columns)}")

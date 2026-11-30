@@ -1,0 +1,27 @@
+{
+  "run_name": "A11_ArkPlus_Only_NoMCTTA",
+  "ablation_id": "A11",
+  "mode": "single_tier2",
+  "tier2_backbone": "ark_plus",
+  "dataset": "nih",
+  "dynamic_threshold": false,
+  "weights_used": "outputs/models/A11_ArkPlus_Only_NoMCTTA/best_model.pth",
+  "avg_inference_time_ms": 3.6289368462316767,
+  "metrics": {
+    "accuracy": 0.885979381443299,
+    "auc_roc": 0.917584918561072,
+    "sensitivity": 0.7124183006535948,
+    "specificity": 0.926500508646999,
+    "f1": 0.7028479312197743,
+    "precision": 0.6935312831389183,
+    "mcc": 0.6324063424166483,
+    "ece": 0.04459813271418751,
+    "ece_class0": 0.047732950066187475,
+    "ece_class1": 0.04773295006618749,
+    "classwise_ece": 0.04773295006618748,
+    "brier": 0.08846973983707809,
+    "nll": 0.29977509956636056,
+    "calibration_slope": 0.6904994564251294,
+    "calibration_intercept": -0.5894460381700781
+  }
+}

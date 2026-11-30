@@ -1,0 +1,61 @@
+{
+  "protocol": "patient-disjoint-v1",
+  "git_commit": "d94dc4a2cfbab18d023db23df49aa62f3c530016",
+  "seed": 42,
+  "max_ratio": 5,
+  "calibration_fraction_of_dev": 0.3,
+  "nih_total_images_on_disk": 112120,
+  "image_dir": "/content/nih_data/images",
+  "pairwise_patient_overlaps": {
+    "calibration__test": 0,
+    "calibration__train": 0,
+    "calibration__val": 0,
+    "test__train": 0,
+    "test__val": 0,
+    "train__val": 0
+  },
+  "totals": {
+    "rows": 31812,
+    "patients": 15071,
+    "positives": 5302,
+    "negatives": 26510
+  },
+  "splits": {
+    "train": {
+      "rows": 22234,
+      "patients": 10549,
+      "positives": 3609,
+      "negatives": 18625,
+      "isolated_pneumothorax": 1516,
+      "comorbid_pneumothorax": 2093,
+      "sha256": "14ca250c245e9d18c04835304af7a4b55f5e7d44ec54c80054025740298175f5"
+    },
+    "val": {
+      "rows": 3259,
+      "patients": 1582,
+      "positives": 546,
+      "negatives": 2713,
+      "isolated_pneumothorax": 227,
+      "comorbid_pneumothorax": 319,
+      "sha256": "93f6b9a27c14e5b7586672cb449ce2ab551c6495698c14a8ba4544a495755a4b"
+    },
+    "calibration": {
+      "rows": 1469,
+      "patients": 679,
+      "positives": 229,
+      "negatives": 1240,
+      "isolated_pneumothorax": 82,
+      "comorbid_pneumothorax": 147,
+      "sha256": "0bdfc77d1b2b9e199f4a4e73c845a50040d6dbfb320f8f2b4e595373135ca4c8"
+    },
+    "test": {
+      "rows": 4850,
+      "patients": 2261,
+      "positives": 918,
+      "negatives": 3932,
+      "isolated_pneumothorax": 369,
+      "comorbid_pneumothorax": 549,
+      "sha256": "26ad8fac8b9c3aeee2a6bbdc23e760ecb685b9d09a86853df56a66fafe79e930"
+    }
+  }
+}
