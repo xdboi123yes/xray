@@ -3,6 +3,8 @@
 Reads ``outputs/results/tiered_predictions.csv`` (static tau = 0.75, Tier 2 single pass, raw
 probabilities) and compares, at the cascade's own deferral rate, Tier 1 abstaining on the
 radiographs the cascade escalates with the cascade answering them through Tier 2. No GPU needed.
+Writes ``outputs/results/selective_comparison.json``: the per-image CSV stays local (it carries
+NIH patient metadata), so CI checks the manuscript against this summary instead.
 
     python -m scripts.selective_comparison
 """
@@ -13,8 +15,12 @@ import argparse
 import csv
 import json
 from pathlib import Path
+from typing import Any
+
+from tcrp.evaluation.provenance import compute_file_sha256, result_source
 
 PREDICTIONS = Path("outputs/results/tiered_predictions.csv")
+OUTPUT = Path("outputs/results/selective_comparison.json")
 THRESHOLD = 0.5
 
 
@@ -69,11 +75,29 @@ def load(path: Path = PREDICTIONS) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
+def report(predictions: Path = PREDICTIONS) -> dict[str, Any]:
+    """The comparison plus a source record naming the input and its SHA-256."""
+    return {
+        **compare(load(predictions)),
+        "source": result_source(
+            "scripts/selective_comparison.py",
+            [predictions],
+            input_sha256=compute_file_sha256(predictions),
+            routing={"mode": "static", "tau": 0.75},
+            passes="Tier 2 single pass",
+            probabilities="raw (tier1_prob, tier2_prob, tiered_prob); decisions at 0.50",
+        ),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("predictions", nargs="?", type=Path, default=PREDICTIONS)
+    parser.add_argument("--out", type=Path, default=OUTPUT)
     args = parser.parse_args()
-    print(json.dumps(compare(load(args.predictions)), indent=2))
+    payload = report(args.predictions)
+    args.out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    print(f"Saved {args.out}")
 
 
 if __name__ == "__main__":

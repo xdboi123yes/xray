@@ -107,6 +107,7 @@ outputs/results/*
 !outputs/results/clinical_threshold_sweep.csv
 !outputs/results/routing_grid_val.csv
 !outputs/results/statistical_comparison.csv
+!outputs/results/selective_comparison.json
 !outputs/results/*.source.json
 !outputs/provenance/
 outputs/provenance/*

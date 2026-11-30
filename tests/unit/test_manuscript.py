@@ -624,10 +624,22 @@ def test_expected_cost_numbers_in_the_response_letter_match_section_5_7() -> Non
     assert f"Swin-B {uq['ms']:.1f} ms vs. {uq['always_ms']:.1f} ms" in letter
 
 
-def _selective() -> dict[str, float | int]:
+def _selective() -> dict[str, Any]:
+    summary: dict[str, Any] = _json("selective_comparison.json")
+    return summary
+
+
+def test_selective_comparison_summary_comes_from_the_pinned_predictions() -> None:
     from scripts.selective_comparison import compare
 
-    return compare(_csv("tiered_predictions.csv"))
+    summary = _selective()
+    pinned = _manifest_hashes()["outputs/results/tiered_predictions.csv"]
+    assert summary["source"]["input_sha256"] == pinned
+    csv_path = RESULTS / "tiered_predictions.csv"
+    if not csv_path.is_file():
+        pytest.skip("per-image predictions stay local (NIH patient metadata)")
+    assert _sha256(csv_path) == pinned
+    assert compare(_csv("tiered_predictions.csv")) == {k: v for k, v in summary.items() if k != "source"}
 
 
 def test_where_escalation_helps_paragraph_matches_the_selective_comparison() -> None:
@@ -705,3 +717,99 @@ def test_deferral_rates_in_the_response_letter_match_the_conformal_runs() -> Non
     line = _line(RESPONSE.read_text(encoding="utf-8"), "The human deferral burden is reported")
     cells = [f"{100 * rate:.1f}% ({run_id})" for run_id, rate in rates.items()]
     assert f"{', '.join(cells[:-1])}, and {cells[-1]}" in line
+
+
+BASELINE = PAPER_DIR / "baseline" / "submitted_text.tex"
+# Markup with no visible text: it may sit outside \rev{} without hiding a change.
+_INVISIBLE = ("\\label", "\\begin{adjustwidth", "\\end{adjustwidth", "\\small", "}\\label",
+              "\\includegraphics", "\\begin{tabular}", "\\par\\noindent{\\footnotesize{")
+
+
+def test_every_change_against_the_submitted_text_renders_blue() -> None:
+    """Text outside \\rev{} must appear verbatim in the baseline's own text outside \\rev{}."""
+    baseline = " ".join(_outside_rev(_TEX_COMMENT_RE.sub("", BASELINE.read_text(encoding="utf-8"))
+                                     .replace("\\rev{", "\x00\\rev{")).split())
+    body = _tex().split("\\begin{document}")[1]
+    marked = body.replace("\\rev{", "\x00\\rev{")
+    pieces = [" ".join(p.split()) for line in _outside_rev(marked).splitlines() for p in line.split("\x00")]
+    black = [p for p in pieces if len(p) > 2 and p not in baseline and not p.startswith(_INVISIBLE)]
+    assert black == []
+
+
+# --- Number coverage ---------------------------------------------------------------------
+
+# Numbers no tracked artifact holds. Each is a constant, a literature value, an affiliation, or a
+# value whose source is local only; a new measured number belongs in an artifact, not here.
+_UNTRACKED_NUMBERS = {
+    "0.485": "ImageNet normalisation mean (constant)",
+    "1.05": "TTA scale range 0.95-1.05 (config.yaml)",
+    "1.800": "single-pass Swin-B T_cal, temperature.pt (local; docs/reproducibility.md row)",
+    "3.13": "Python 3.13 (requirements-lock.txt)",
+    "6.3": "incidence, roberts2023bts",
+    "100,000": "incidence denominator, roberts2023bts",
+    "256": "NIH image size mentioned in preprocessing",
+    "512": "synthetic output resolution 512x512",
+    "2048": "Inception-v3 feature dimension",
+    "1918": "affiliation name",
+    "21.11": "funding contract date",
+    "331722": "funding SMIS code",
+    "390093": "funding contract number",
+}
+
+
+def _numeric_values(payload: Any) -> list[float]:
+    if isinstance(payload, dict):
+        return [v for item in payload.values() for v in _numeric_values(item)]
+    if isinstance(payload, list):
+        return [v for item in payload for v in _numeric_values(item)]
+    if isinstance(payload, (int, float)) and not isinstance(payload, bool):
+        return [float(payload)]
+    if isinstance(payload, str):
+        try:
+            return [float(payload)]
+        except ValueError:
+            return []
+    return []
+
+
+def _traceable_numbers() -> set[str]:
+    """Every rendering (0-4 decimals, as fraction or percent) of a tracked artifact's numbers."""
+    values = [v for path in RESULTS.glob("*.json") for v in _numeric_values(json.loads(path.read_text()))]
+    values += [v for path in RESULTS.glob("*.csv") if "predictions" not in path.name
+               for v in _numeric_values(_csv(path.name))]
+    provenance = REPO_ROOT / "outputs" / "provenance"
+    for name in ("stage1_training_summary.json", "synthetic_generation_summary.json"):
+        values += _numeric_values(json.loads((provenance / name).read_text(encoding="utf-8")))
+    # Derived values the manuscript prints, each checked by its own test above.
+    values += [v for cost in _expected_costs().values() for v in cost.values()]
+    values += [run["wall_clock_seconds"] / 60 for run in STAGE1_RUNS.values() if "wall_clock_seconds" in run]
+    splits = _json("dataset_audit.json")["splits"].values()
+    totals = {k: sum(s[k] for s in splits) for k in ("images", "unique_patients", "pneumothorax", "normal")}
+    values += [*totals.values(), 100 * totals["pneumothorax"] / totals["images"]]
+    gen = json.loads((provenance / "synthetic_generation_summary.json").read_text(encoding="utf-8"))
+    values += [gen["total_seeds"] * gen["num_variations"]]
+    return {f"{scale * v:.{d}f}" for v in values if v == v and abs(v) != float("inf")
+            for scale in (1, 100) for d in range(5)}
+
+
+def test_every_manuscript_number_traces_to_an_artifact_or_a_stated_reason() -> None:
+    tex = _tex()
+    body = tex[tex.index("\\begin{document}"):tex.index("\\reftitle")]
+    body = re.sub(r"\\(ref|cite|label|url|includegraphics)(\[[^\]]*\])?\{[^}]*\}", "", body)
+    numbers = re.findall(r"(?<![\w.])\d+(?:\{,\}\d{3}|,\d{3})*(?:\.\d+)?", body)
+    traceable = _traceable_numbers()
+    untraced = sorted({n for n in numbers if n.replace("{,}", "").replace(",", "") not in traceable
+                       and n.replace("{,}", ",") not in _UNTRACKED_NUMBERS})
+    assert untraced == []
+    stale = [n for n in _UNTRACKED_NUMBERS if n not in {m.replace("{,}", ",") for m in numbers}]
+    assert stale == []
+
+
+AUDIT = REPO_ROOT / "docs" / "references-audit.md"
+
+
+def test_every_cited_key_has_exactly_one_audit_record() -> None:
+    cited = {k.strip() for group in re.findall(r"\\cite\{([^}]*)\}", _tex()) for k in group.split(",")}
+    rows = re.findall(r"^\| `([^`]+)` \|", AUDIT.read_text(encoding="utf-8"), re.M)
+    assert len(rows) == len(set(rows))
+    assert (sorted(cited - set(rows)), sorted(set(rows) - cited)) == ([], [])

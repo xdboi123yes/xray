@@ -49,6 +49,11 @@ paper:             ## Build the clean and highlighted manuscripts
 	  paper/manuscript_clean.tex > paper/manuscript_highlighted.tex
 	cd paper && latexmk -pdf -interaction=nonstopmode -halt-on-error manuscript_clean.tex manuscript_highlighted.tex
 
+paper-preview:     ## Render the highlighted manuscript to outputs/paper_preview/page-NN.png (needs gs)
+	@mkdir -p outputs/paper_preview
+	gs -q -dNOPAUSE -dBATCH -sDEVICE=png16m -r80 -sOutputFile=outputs/paper_preview/page-%02d.png paper/manuscript_highlighted.pdf
+	@echo "Pages in outputs/paper_preview/ (layout: footnotes, table placement, blue highlighting)"
+
 clean:             ## Remove caches
 	find . -type d -name __pycache__ -exec rm -rf {} +
 	rm -rf .pytest_cache .mypy_cache .ruff_cache htmlcov
@@ -57,4 +62,4 @@ help:              ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
 	  awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
-.PHONY: install splits weights stage1 stage2 figures test lint format paper-deps paper clean help
+.PHONY: install splits weights stage1 stage2 figures test lint format paper-deps paper paper-preview clean help

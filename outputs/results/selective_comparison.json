@@ -1,0 +1,31 @@
+{
+  "n": 4850,
+  "n_escalated": 762,
+  "escalation_rate": 0.15711340206185567,
+  "tier1_accuracy_all": 0.8478350515463917,
+  "cascade_accuracy_all": 0.868659793814433,
+  "tier1_selective_accuracy": 0.8923679060665362,
+  "tier1_selective_coverage": 0.8428865979381444,
+  "escalated_tier1_accuracy": 0.6089238845144357,
+  "escalated_tier2_accuracy": 0.7414698162729659,
+  "escalated_tier1_sensitivity": 0.496551724137931,
+  "escalated_tier2_sensitivity": 0.5310344827586206,
+  "escalated_tier1_specificity": 0.6353322528363047,
+  "escalated_tier2_specificity": 0.7909238249594813,
+  "source": {
+    "script": "scripts/selective_comparison.py",
+    "inputs": [
+      {
+        "path": "outputs/results/tiered_predictions.csv",
+        "source": null
+      }
+    ],
+    "input_sha256": "66a969ac3c6373116f9c948088439f7e63ba59f9e313769cb022ef2e48780ab5",
+    "routing": {
+      "mode": "static",
+      "tau": 0.75
+    },
+    "passes": "Tier 2 single pass",
+    "probabilities": "raw (tier1_prob, tier2_prob, tiered_prob); decisions at 0.50"
+  }
+}
