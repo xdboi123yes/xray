@@ -53,7 +53,7 @@ benchmark:         ## Latency + memory + carbon
 
 # --- Synthetic ---
 generate-synthetic: ## Generate multi-batch FID-gated SD synthetic dataset
-	$(PYTHON) -m scripts.generate_synthetics --seed-scope all --batch-size 200 --num-variations 3 --strength 0.15 --fid-threshold 50.0 --resume
+	$(PYTHON) -m scripts.generate_synthetics --seed-scope all --batch-size 200 --num-variations 3 --strength 0.15 --fid-threshold 50.0 --resume --qualitative-grid-path outputs/figures/synthetic_quality_grid.png
 
 # --- Export ---
 export-onnx:       ## ONNX export + INT8 quantization
