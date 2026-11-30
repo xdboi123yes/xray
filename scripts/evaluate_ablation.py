@@ -55,7 +55,7 @@ if SCRIPT_DIR not in sys.path:
 from ablation_spec import TIER1_WEIGHTS, AblationSpec, get_spec
 from tcrp.config import get_settings
 from tcrp.data.augmentation import ClassicalAugmentation
-from tcrp.data.datasets import NIHChestXrayDataset
+from tcrp.data.datasets import NIHChestXrayDataset, smoke_subset
 from tcrp.evaluation.metrics import (
     brier_score,
     calibration_slope_intercept,
@@ -442,7 +442,7 @@ def evaluate_tiered(
     mc_passes, tta_passes = _resolve_passes(spec, cfg)
     dataset: NIHChestXrayDataset | Subset = build_dataset(image_size)
     if cfg.limit is not None:
-        dataset = Subset(dataset, range(min(cfg.limit, len(dataset))))
+        dataset = smoke_subset(dataset, cfg.limit)
 
     start = time.time()
 

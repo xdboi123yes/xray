@@ -12,7 +12,7 @@ import pandas as pd
 import structlog
 import torch
 from PIL import Image, ImageOps
-from torch.utils.data import Dataset
+from torch.utils.data import Dataset, Subset
 
 from tcrp.config import guard_mock
 
@@ -197,3 +197,20 @@ class CheXpertDataset(Dataset[Any]):  # type: ignore[misc]
             out_img = augmented["image"]
 
         return out_img, torch.tensor(label_val, dtype=torch.long), image_id
+
+
+def smoke_subset(dataset: Any, n: int) -> Subset[Any]:
+    """The first ``n`` rows, alternating classes, so a smoke subset never holds a single class.
+
+    The split CSVs list every pneumothorax before any No Finding row, so the plain first ``n``
+    rows would be all positive and AUC undefined. Rows keep their file order within each class,
+    which makes the subset deterministic; a class that runs out is filled from the other.
+    """
+    labels = dataset.data_frame["Label"].astype(int).tolist()
+    by_class = [[i for i, y in enumerate(labels) if y == c] for c in (1, 0)]
+    picked: list[int] = []
+    while len(picked) < min(n, len(labels)):
+        for rows in by_class:
+            if rows and len(picked) < n:
+                picked.append(rows.pop(0))
+    return Subset(dataset, picked)

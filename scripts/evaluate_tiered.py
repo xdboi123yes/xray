@@ -6,7 +6,7 @@ import sys
 
 import mlflow
 import torch
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 # Add src/ to path
@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 
 from tcrp.config import get_settings
 from tcrp.data.augmentation import ClassicalAugmentation
-from tcrp.data.datasets import NIHChestXrayDataset
+from tcrp.data.datasets import NIHChestXrayDataset, smoke_subset
 from tcrp.evaluation.metrics import compute_all_metrics
 from tcrp.models import ModelFactory, TieredSystem
 from tcrp.uncertainty.calibration import calibrate_temperature
@@ -262,7 +262,7 @@ def main() -> None:
     )
     
     if args.limit is not None:
-        test_dataset = Subset(test_dataset, range(min(args.limit, len(test_dataset))))
+        test_dataset = smoke_subset(test_dataset, args.limit)
     # DataLoader (batch size 1 for sequential routing simulation)
     test_loader = DataLoader(test_dataset, batch_size=1, shuffle=False)
     

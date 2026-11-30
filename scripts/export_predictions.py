@@ -32,7 +32,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 
 from tcrp.config import get_settings
 from tcrp.data.augmentation import ClassicalAugmentation
-from tcrp.data.datasets import NIHChestXrayDataset
+from tcrp.data.datasets import NIHChestXrayDataset, smoke_subset
 from tcrp.evaluation.provenance import result_source, write_source_sidecar
 from tcrp.models import ModelFactory
 
@@ -79,7 +79,7 @@ def _run_split(
     transform = ClassicalAugmentation(image_size=image_size, is_training=False).pipeline
     dataset: NIHChestXrayDataset | Subset = NIHChestXrayDataset(csv_file=csv_file, transform=transform)
     if limit is not None:
-        dataset = Subset(dataset, range(min(limit, len(dataset))))
+        dataset = smoke_subset(dataset, limit)
     loader = DataLoader(
         dataset,
         batch_size=1,

@@ -13,7 +13,7 @@ import sys
 
 import mlflow
 import torch
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 # Add src/ to path
@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 
 from tcrp.config import get_settings
 from tcrp.data.augmentation import ClassicalAugmentation
-from tcrp.data.datasets import CheXpertDataset
+from tcrp.data.datasets import CheXpertDataset, smoke_subset
 from tcrp.evaluation.metrics import (
     brier_score,
     compute_all_metrics,
@@ -197,7 +197,7 @@ def main() -> None:
         raise SystemExit(2)
 
     if args.limit is not None:
-        test_dataset = Subset(test_dataset, range(min(args.limit, len(test_dataset))))
+        test_dataset = smoke_subset(test_dataset, args.limit)
     test_loader = DataLoader(test_dataset, batch_size=1, shuffle=False)
     print(f"Evaluating tiered system zero-shot on {len(test_dataset)} CheXpert images ({chexpert_csv})...")
 
