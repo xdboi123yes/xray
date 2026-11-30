@@ -301,15 +301,15 @@ def evaluate_single(
     use_uncertainty = spec.mc or spec.tta
     mc_passes, tta_passes = _resolve_passes(spec, cfg)
     batch_size = cfg.batch_size if use_uncertainty else max(cfg.batch_size, 64)
-    loader = DataLoader(
-        build_dataset(image_size), batch_size=batch_size, num_workers=cfg.num_workers
-    )
+    dataset: NIHChestXrayDataset | Subset = build_dataset(image_size)
+    if cfg.limit is not None:
+        dataset = smoke_subset(dataset, cfg.limit)
+    loader = DataLoader(dataset, batch_size=batch_size, num_workers=cfg.num_workers)
 
     y_true: list[int] = []
     y_probs: list[float] = []
     epistemic_vars: list[float] = []
     tta_vars: list[float] = []
-    seen = 0
     start = time.time()
     for images, labels, _ in tqdm(loader, desc=f"{spec.ablation_id} {spec.mode}"):
         if use_uncertainty:
@@ -322,9 +322,6 @@ def evaluate_single(
             mean_probs = predict_probs_plain(model, images, cfg, device)
         y_probs.extend(mean_probs[:, 1].tolist())
         y_true.extend(int(v) for v in labels.tolist())
-        seen += len(labels)
-        if cfg.limit is not None and seen >= cfg.limit:
-            break
     elapsed_ms = (time.time() - start) * 1000.0
 
     result: dict[str, object] = {
