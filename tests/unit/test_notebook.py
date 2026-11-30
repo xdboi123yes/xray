@@ -24,8 +24,9 @@ def test_every_code_cell_is_valid_python() -> None:
 
 
 def test_every_script_it_calls_exists() -> None:
-    modules = set(re.findall(r'"scripts\.(\w+)"', "\n".join(CODE)))
-    assert {"preprocess", "release_assets", "run_stage1", "run_stage2", "show_results"} <= modules
+    source = "\n".join(CODE)
+    modules = set(re.findall(r'"scripts\.(\w+)"', source)) | set(re.findall(r"from scripts\.(\w+) import", source))
+    assert {"preprocess", "release_assets", "run_stage1", "run_stage2", "ablation_spec"} <= modules
     assert all((REPO_ROOT / "scripts" / f"{m}.py").is_file() for m in modules)
 
 
