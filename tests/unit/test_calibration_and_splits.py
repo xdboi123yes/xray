@@ -15,7 +15,6 @@ from tcrp.config import Settings, get_settings, guard_mock
 from tcrp.data.datasets import NIHChestXrayDataset
 from tcrp.data.splits import build_patient_disjoint_splits, verify_patient_disjointness
 from tcrp.training import (
-    ONNXModelExporter,
     TrainingConfig,
     get_class_weighted_loss,
     get_scheduler,
@@ -71,7 +70,7 @@ def test_build_patient_disjoint_splits_and_nih_dataset(tmp_path: Path) -> None:
         calibration_fraction=0.50,
     )
     assert all(v == 0 for v in summary.pairwise_patient_overlaps.values())
-    total_samples = sum(c.samples for c in summary.splits.values())
+    total_samples = sum(c.rows for c in summary.splits.values())
     assert total_samples == 48  # Cardiomegaly excluded
 
     ds = NIHChestXrayDataset(str(out_dir / "train.csv"), image_dir=str(img_dir))
@@ -151,24 +150,6 @@ def test_training_config_settings_scheduler_and_guard_mock(
     guard_mock("unit-test")
 
 
-def test_onnx_exporter_invokes_torch_onnx_export(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    calls: list[dict[str, object]] = []
-
-    def _fake_export(model: nn.Module, args: object, f: str, **kwargs: object) -> None:
-        calls.append({"model": model, "args": args, "f": f, "kwargs": kwargs})
-        Path(f).write_bytes(b"onnx")
-
-    monkeypatch.setattr(torch.onnx, "export", _fake_export)
-    tiny = nn.Sequential(nn.Flatten(), nn.Linear(3 * 8 * 8, 2))
-    onnx_out = tmp_path / "tiny.onnx"
-    ONNXModelExporter.export(tiny, str(onnx_out), input_size=(1, 3, 8, 8))
-    assert onnx_out.exists()
-    assert len(calls) == 1
-    assert calls[0]["f"] == str(onnx_out)
-
-
 def test_compute_ece_includes_exact_zero_probability() -> None:
     # A sample with probability 0.0 and true label 1 has error |0.0 - 1.0| = 1.0
     assert compute_ece([0.0], [1], n_bins=15) == pytest.approx(1.0)
@@ -215,7 +196,7 @@ def test_build_patient_disjoint_splits_missing_image_dir_requires_opt_out(tmp_pa
         calibration_fraction=0.50,
         verify_images=False,
     )
-    assert sum(c.samples for c in summary.splits.values()) == 24
+    assert sum(c.rows for c in summary.splits.values()) == 24
 
 
 def test_preprocess_split_data_fails_fast_below_completeness_floors(tmp_path: Path) -> None:
@@ -227,14 +208,14 @@ def test_preprocess_split_data_fails_fast_below_completeness_floors(tmp_path: Pa
     img_dir = tmp_path / "imgs"
     img_dir.mkdir()
     rows = []
-    for i in range(24):
+    for i in range(60):
         pid = f"{i + 1:08d}"
         fname = f"{pid}_000.png"
         Image.fromarray(np.zeros((16, 16, 3), dtype=np.uint8)).save(img_dir / fname)
         rows.append(
             {
                 "Image Index": fname,
-                "Finding Labels": "Pneumothorax" if i < 6 else "No Finding",
+                "Finding Labels": "Pneumothorax" if i < 15 else "No Finding",
             }
         )
     csv_path = tmp_path / "Data_Entry_2017.csv"
@@ -245,10 +226,7 @@ def test_preprocess_split_data_fails_fast_below_completeness_floors(tmp_path: Pa
             csv_path=str(csv_path),
             image_dir=str(img_dir),
             output_dir=str(tmp_path / "out_min_imgs"),
-            train_split=0.50,
-            val_split=0.30,
-            test_split=0.20,
-            seed=42,
+            manifest_path=str(tmp_path / "manifest_imgs.json"),
             min_images=100,
         )
 
@@ -257,9 +235,34 @@ def test_preprocess_split_data_fails_fast_below_completeness_floors(tmp_path: Pa
             csv_path=str(csv_path),
             image_dir=str(img_dir),
             output_dir=str(tmp_path / "out_min_pos"),
-            train_split=0.50,
-            val_split=0.30,
-            test_split=0.20,
-            seed=42,
+            manifest_path=str(tmp_path / "manifest_pos.json"),
             min_positives=20,
         )
+
+
+def test_nih_metadata_alone_rebuilds_the_recorded_patient_disjoint_partition(tmp_path: Path) -> None:
+    """The shipped Data_Entry_2017.csv regenerates the paper's splits and their provenance manifest."""
+    import json
+
+    repo = Path(__file__).resolve().parents[2]
+    recorded = json.loads((repo / "outputs/provenance/split_manifest.json").read_text(encoding="utf-8"))
+    settings = get_settings()
+    manifest_path = tmp_path / "split_manifest.json"
+
+    build_patient_disjoint_splits(
+        csv_path=str(repo / "data/raw/Data_Entry_2017.csv"),
+        image_dir=recorded["image_dir"],
+        output_dir=str(tmp_path),
+        train_split=settings.data.train_split,
+        val_split=settings.data.val_split,
+        test_split=settings.data.test_split,
+        seed=settings.training.seed,
+        max_ratio=settings.data.max_ratio,
+        calibration_fraction=settings.data.calibration_fraction,
+        verify_images=False,
+        manifest_path=str(manifest_path),
+    )
+
+    rebuilt = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for key in ("protocol", "seed", "max_ratio", "calibration_fraction_of_dev", "pairwise_patient_overlaps", "totals", "splits"):
+        assert rebuilt[key] == recorded[key], key

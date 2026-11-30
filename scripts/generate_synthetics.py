@@ -11,9 +11,11 @@ comparison grid, and supports crash-safe checkpoint/resume.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import sys
+import time
 from collections.abc import Sequence
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
@@ -34,6 +36,46 @@ def _resolve_default_image_dir(settings: Settings) -> str:
             if resolved:
                 return resolved
     return settings.paths.image_dir
+
+
+def write_generation_summary(
+    args: argparse.Namespace, summary: MultiBatchGenerationSummary, wall_clock_seconds: float
+) -> None:
+    """Record parameters, FID statistics, and the training-only patient check of a finished run."""
+    import pandas as pd
+
+    fid = pd.read_csv(summary.fid_log_path)
+    meta = pd.read_csv(summary.metadata_csv_path)
+    train_patients = set(pd.read_csv(args.train_csv)["Patient ID"].astype(str))
+    synthetic_patients = set(meta["Patient ID"].astype(str))
+    accepted_dir = os.path.join(args.output_dir, "accepted")
+    record = {
+        "total_seeds": summary.total_seeds,
+        "total_batches": summary.total_batches,
+        "batches_accepted": summary.batches_accepted,
+        "batches_rejected": summary.batches_rejected,
+        "accepted_images": summary.accepted_images,
+        "rejected_images": summary.rejected_images,
+        "seed_scope": args.seed_scope,
+        "batch_size": args.batch_size,
+        "num_variations": args.num_variations,
+        "strength": args.strength,
+        "fid_threshold": args.fid_threshold,
+        "output_resolution": "512x512_grayscale_rgb",
+        "wall_clock_seconds": round(wall_clock_seconds, 2),
+        "fid_mean": round(float(fid["fid"].mean()), 4),
+        "fid_std": round(float(fid["fid"].std()), 4),
+        "fid_min": round(float(fid["fid"].min()), 4),
+        "fid_max": round(float(fid["fid"].max()), 4),
+        "accepted_files_on_disk": len(os.listdir(accepted_dir)) if os.path.isdir(accepted_dir) else 0,
+        "metadata_rows": len(meta),
+        "unique_synthetic_patients": len(synthetic_patients),
+        "non_train_patient_overlap": len(synthetic_patients - train_patients),
+        "qualitative_grid_exists": bool(summary.qualitative_grid_path and os.path.isfile(summary.qualitative_grid_path)),
+    }
+    os.makedirs(os.path.dirname(os.path.abspath(args.summary_path)), exist_ok=True)
+    with open(args.summary_path, "w", encoding="utf-8") as fh:
+        json.dump(record, fh, indent=2)
 
 
 def build_parser(settings: Settings | None = None) -> argparse.ArgumentParser:
@@ -67,19 +109,19 @@ def build_parser(settings: Settings | None = None) -> argparse.ArgumentParser:
         "--seed-scope",
         type=str,
         choices=["all", "isolated"],
-        default="all",
+        default=cfg.augmentation.seed_scope,
         help="Seed scope: 'all' (isolated + comorbid Pneumothorax) or 'isolated' only.",
     )
     parser.add_argument(
         "--batch-size",
         type=int,
-        default=200,
+        default=cfg.augmentation.batch_size,
         help="Number of real training pneumothorax seeds per FID-evaluated batch.",
     )
     parser.add_argument(
         "--num-variations",
         type=int,
-        default=3,
+        default=cfg.augmentation.num_variations,
         help="Number of synthetic variations generated per real seed radiograph.",
     )
     parser.add_argument(
@@ -97,7 +139,7 @@ def build_parser(settings: Settings | None = None) -> argparse.ArgumentParser:
     parser.add_argument(
         "--strength",
         type=float,
-        default=0.15,
+        default=cfg.augmentation.strength,
         help="Stable Diffusion img2img denoising strength.",
     )
     parser.add_argument(
@@ -129,6 +171,11 @@ def build_parser(settings: Settings | None = None) -> argparse.ArgumentParser:
         type=int,
         default=4,
         help="Maximum number of real/synthetic pairs shown in the qualitative comparison grid.",
+    )
+    parser.add_argument(
+        "--summary-path",
+        default="outputs/provenance/synthetic_generation_summary.json",
+        help="Where to record the generation parameters, FID statistics, and patient checks.",
     )
     parser.add_argument(
         "--drive-sync-dir",
@@ -227,7 +274,9 @@ def main(
 
         on_batch_complete = _checkpoint_callback
 
+    started = time.time()
     summary = active_pipeline.run_multi_batch(gen_config, on_batch_complete=on_batch_complete)
+    write_generation_summary(args, summary, wall_clock_seconds=time.time() - started)
     if args.drive_sync_dir:
         _sync_to_drive(args.output_dir, str(args.drive_sync_dir))
         if summary.qualitative_grid_path and os.path.isfile(summary.qualitative_grid_path):

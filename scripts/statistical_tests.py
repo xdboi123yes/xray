@@ -11,7 +11,7 @@ It NEVER fabricates results. If the real predictions file is missing the script
 refuses to run unless ``XRAY_ALLOW_MOCK=1`` is set (tests / offline dry-runs),
 in which case a clearly-labelled simulation is used instead.
 
-Generates thesis-ready LaTeX tables and CSV reports.
+Writes LaTeX tables and CSV reports.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ def generate_tiered_simulation(n_samples: int = 500) -> dict[str, np.ndarray]:
     """Generate clearly-labelled SIMULATED predictions (mock path only).
 
     This is used solely when no real predictions exist AND the caller opted in
-    via ``XRAY_ALLOW_MOCK=1``. It must never feed thesis numbers.
+    via ``XRAY_ALLOW_MOCK=1``. It must never feed reported numbers.
 
     Args:
         n_samples: Number of evaluation samples.
@@ -436,7 +436,7 @@ def _write_latex(comparisons: list[dict], latex_path: str) -> None:
     os.makedirs(os.path.dirname(latex_path) if os.path.dirname(latex_path) else ".", exist_ok=True)
     with open(latex_path, "w") as f:
         f.write(latex_table)
-    print(f"Saved LaTeX thesis table to: {latex_path}")
+    print(f"Saved LaTeX table to: {latex_path}")
 
 
 def main() -> None:
@@ -494,7 +494,7 @@ def main() -> None:
             f"statistical_tests: real predictions missing at {args.predictions}; "
             "run scripts/export_predictions.py first"
         )
-        print("XRAY_ALLOW_MOCK=1 -> using SIMULATED predictions (NOT valid for the thesis).")
+        print("XRAY_ALLOW_MOCK=1 -> using SIMULATED predictions (NOT valid for the paper).")
         test_csv = "data/processed/test.csv"
         n = len(pd.read_csv(test_csv)) if os.path.exists(test_csv) else 500
         data = generate_tiered_simulation(n)

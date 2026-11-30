@@ -8,7 +8,7 @@ Scripts under `scripts/` that produce paper evidence exit non-zero when an input
 
 ## Parameters come from the recorded artifact
 
-Experiment parameters (generation strength, escalation rate, thresholds, pass counts) are read from the artifact that recorded them (`synthetic_generation_summary.json`, a result JSON, `tier1_mobilenet_threshold.json`) or passed explicitly by `scripts/run_track_b_stage2.py`. Flag a literal or CLI default that restates a measured value: it silently diverges when the experiment changes.
+Experiment parameters (generation strength, escalation rate, thresholds, pass counts) are read from the artifact that recorded them (`synthetic_generation_summary.json`, a result JSON, `tier1_mobilenet_threshold.json`) or passed explicitly by `scripts/run_stage2.py`. Flag a literal or CLI default that restates a measured value: it silently diverges when the experiment changes.
 
 ## Citations match their source
 
@@ -16,4 +16,4 @@ For every added or changed `\cite` in `paper/`, the ticket's audit record names 
 
 ## Manuscript numbers trace to an artifact
 
-For every added or changed number in `paper/mdpi/track_b_rerun/`, `tests/unit/test_track_b_manuscript.py` either checks it against the result file that produced it (scoped to its table row with `_row`/`_table`) or checks the inputs it is derived from (e.g. 56.1% = 100 − escalation rate). Flag a number with neither, and a caption or sentence that describes a result differently from its source record (routing, passes, raw vs. temperature-scaled probabilities; see `docs/reproducibility.md#track-b-result-sources`).
+For every added or changed number in `paper/`, `tests/unit/test_manuscript.py` either checks it against the result file that produced it (scoped to its table row with `_row`/`_table`) or checks the inputs it is derived from (e.g. 56.1% = 100 − escalation rate). Flag a number with neither, and a caption or sentence that describes a result differently from its source record (routing, passes, raw vs. temperature-scaled probabilities; see `docs/reproducibility.md#track-b-result-sources`).

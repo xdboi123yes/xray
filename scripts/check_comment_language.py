@@ -45,7 +45,6 @@ COMMENT_PATTERNS = {
 
 EXCLUDED_PATHS = [
     "notebooks/",
-    "thesis/",
 ]
 
 

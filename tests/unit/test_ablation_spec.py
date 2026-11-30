@@ -1,7 +1,7 @@
 """Unit tests for the canonical A1-A15 ablation specification.
 
 Guards the single source of truth shared by ``scripts/build_ablation_json.py``
-and ``scripts/evaluate_ablation.py`` so the full thesis ablation table stays
+and ``scripts/evaluate_ablation.py`` so the full ablation table stays
 internally consistent (unique ids/run names, valid evaluation modes, sane
 uncertainty pass counts).
 """

@@ -275,7 +275,7 @@ def main() -> None:
     pd.DataFrame(summary_data).to_csv(csv_path, index=False)
     print(f"Saved CSV results to: {csv_path}")
 
-    # Save a gorgeous LaTeX table for the thesis document
+    # Save the LaTeX table
     latex_path = "outputs/results/model_comparison_table.tex"
     latex_table = f"""\\begin{{table}}[h]
 \\centering
@@ -291,7 +291,7 @@ Accuracy & {stats['model_a']['acc']:.4f} ({stats['model_a']['acc_ci'][0]:.4f}, {
 """
     with open(latex_path, "w") as f:
         f.write(latex_table)
-    print(f"Saved LaTeX thesis table to: {latex_path}")
+    print(f"Saved LaTeX table to: {latex_path}")
 
 
 if __name__ == "__main__":

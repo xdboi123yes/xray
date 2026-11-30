@@ -11,11 +11,7 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-# Track A is the submittable fallback package; Track B carries the patient-disjoint rerun.
-PAPER_DIRS = [
-    REPO_ROOT / "paper" / "mdpi" / "track_a_no_rerun",
-    REPO_ROOT / "paper" / "mdpi" / "track_b_rerun",
-]
+PAPER_DIRS = [REPO_ROOT / "paper"]
 BIB_PATHS = [paper_dir / "ref.bib" for paper_dir in PAPER_DIRS]
 MANUSCRIPTS = [
     paper_dir / name

@@ -1,38 +1,16 @@
 # Data
 
-This directory is **gitignored**. The NIH ChestX-ray14 dataset (~45 GB) is never pushed to the repo.
-
-## Layout
+Only `raw/Data_Entry_2017.csv` (the NIH ChestX-ray14 metadata) is tracked. Everything else here is local and git-ignored.
 
 ```
 data/
-├── raw/                          # Raw data (gitignored)
-│   ├── Data_Entry_2017.csv       # NIH metadata
-│   └── images/                   # All .png files (flat layout)
-├── processed/                    # Splits (gitignored)
-│   ├── train.csv
-│   ├── val.csv
-│   ├── test.csv
-│   ├── calibration.csv
-│   └── image_dir.txt
-└── synthetic/                    # Stable Diffusion outputs (gitignored)
-    └── synthetic.csv
+├── raw/
+│   ├── Data_Entry_2017.csv     # NIH metadata (tracked)
+│   └── images/                 # NIH PNGs, one flat folder
+├── processed/                  # train / val / calibration / test splits, CheXpert cohorts
+└── synthetic/                  # FID-accepted Stable Diffusion images and their logs
 ```
 
-## How to fetch the data
-
-### Option 1 — Colab notebook (recommended)
-`notebooks/xray_colab_produce_all.ipynb` downloads everything automatically from Kaggle.
-
-### Option 2 — Local Kaggle CLI
-```bash
-pip install kaggle
-# place ~/.kaggle/kaggle.json
-kaggle datasets download -d nih-chest-xrays/data -p data/raw --unzip
-python scripts/preprocess.py --image-dir data/raw/images
-```
-
-### Option 3 — Direct from NIH
-Download the ChestX-ray14 dataset from the NIH National Library of Medicine, place
-`Data_Entry_2017.csv` under `data/raw/`, collect every `.png` into a single flat
-directory, and then run preprocessing.
+- Splits: `make splits` rebuilds them from the metadata alone, byte-identical to the digests in `outputs/provenance/rerun_manifest.json`.
+- NIH images: `kaggle datasets download -d nih-chest-xrays/data -p data/raw --unzip`, then move every PNG into `data/raw/images/` (see the README).
+- CheXpert and synthetic images: Stage 2 and Stage 1 produce them (`scripts/prepare_chexpert.py`, `scripts/generate_synthetics.py`).

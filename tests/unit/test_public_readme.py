@@ -1,8 +1,8 @@
 """The public README is the reproducibility guide the manuscript points to (ticket 10).
 
-It must name the repository and release tag exactly as the Track B Data Availability Statement
+It must name the repository and release tag exactly as the manuscript's Data Availability Statement
 does, list every release asset the provenance manifest pins, and carry no instructions for the
-retired web app, Docker stack, or Track A runners.
+retired web app, Docker stack, or legacy runners.
 """
 
 from __future__ import annotations
@@ -16,13 +16,13 @@ from scripts.release_assets import MANIFEST, SUMS_NAME, load_manifest, released_
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 README = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-MANUSCRIPT = REPO_ROOT / "paper" / "mdpi" / "track_b_rerun" / "manuscript_clean.tex"
+MANUSCRIPT = REPO_ROOT / "paper" / "manuscript_clean.tex"
 
 
 def _data_availability() -> str:
     tex = MANUSCRIPT.read_text(encoding="utf-8")
     match = re.search(r"\\dataavailability\{(.*?)\}\n", tex, re.S)
-    assert match, "Track B manuscript has no \\dataavailability statement"
+    assert match, "manuscript has no \\dataavailability statement"
     return match.group(1)
 
 

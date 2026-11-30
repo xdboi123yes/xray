@@ -12,7 +12,13 @@ from pathlib import Path
 
 import pytest
 
-from scripts.release_assets import SUMS_NAME, stage_release, verify_release
+from scripts.release_assets import (
+    SUMS_NAME,
+    install_release,
+    released_assets,
+    stage_release,
+    verify_release,
+)
 
 # Pinned files and their SHA-256 digests, taken from `printf '%s' <bytes> | shasum -a 256`.
 PINNED = {
@@ -35,7 +41,7 @@ def _commit(cwd: Path, message: str) -> str:
 
 
 def _repo(tmp_path: Path) -> tuple[Path, Path]:
-    """A git checkout holding the pinned Track B files and a manifest recording its first commit."""
+    """A git checkout holding the pinned release files and a manifest recording its first commit."""
     root = tmp_path / "repo"
     for rel, (data, _) in PINNED.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -136,3 +142,33 @@ def test_staging_refuses_a_folder_that_already_holds_files(tmp_path: Path) -> No
 
     with pytest.raises(FileExistsError, match="old_checkpoint.pth"):
         stage_release(manifest, root, out)
+
+
+def test_install_puts_each_verified_asset_back_at_its_repository_path(tmp_path: Path) -> None:
+    root, manifest = _repo(tmp_path)
+    out = tmp_path / "release"
+    stage_release(manifest, root, out)
+    target = tmp_path / "fresh_checkout"
+
+    install_release(manifest, out, target)
+
+    for rel, (data, _) in PINNED.items():
+        if rel.startswith(("outputs/models/", "outputs/provenance/")):
+            assert (target / rel).read_bytes() == data, rel
+
+
+def test_install_refuses_a_tampered_asset_and_copies_nothing(tmp_path: Path) -> None:
+    root, manifest = _repo(tmp_path)
+    out = tmp_path / "release"
+    stage_release(manifest, root, out)
+    (out / "best_tier2_ark_plus.pth").write_bytes(b"retrained")
+    target = tmp_path / "fresh_checkout"
+
+    with pytest.raises(ValueError, match="best_tier2_ark_plus.pth"):
+        install_release(manifest, out, target)
+    assert not (target / "outputs").exists()
+
+
+def test_synthetic_generation_records_are_released() -> None:
+    manifest = {"artifacts_sha256": {"data/synthetic/fid_log.csv": "0", "data/processed/test.csv": "0"}}
+    assert released_assets(manifest) == {"fid_log.csv": "data/synthetic/fid_log.csv"}

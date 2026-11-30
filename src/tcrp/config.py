@@ -1,7 +1,7 @@
 """Type-safe configuration loader and mock-data integrity guard for TCR-P.
 
-Loads YAML configuration from ``config/base.yaml`` with environment-specific
-overrides (``APP_ENV``: ``dev``, ``prod``, ``test``) and ``XRAY_`` env vars.
+Loads the repository's ``config.yaml``; ``XRAY_<SECTION>__<KEY>`` environment variables and
+explicit keyword arguments override it.
 Also hosts :func:`guard_mock` so placeholder data can never silently enter a
 real research run.
 """
@@ -62,6 +62,23 @@ class TrainingSettings(BaseModel):
     epochs: int = 50
     early_stopping_patience: int = 7
     seed: int = 42
+    num_workers: int = 8
+
+
+class RunSettings(BaseModel):
+    """One training run; fields left unset fall back to :class:`TrainingSettings`."""
+
+    backbone: str
+    run_name: str
+    checkpoint: str | None = None
+    batch_size: int | None = None
+    lr_backbone: float | None = None
+    lr_head: float | None = None
+    epochs: int | None = None
+    early_stopping_patience: int | None = None
+    use_synthetic: bool = True
+    use_classical_augmentation: bool = True
+    use_mixup_cutmix: bool = False
 
 
 class DataSettings(BaseModel):
@@ -71,12 +88,18 @@ class DataSettings(BaseModel):
     train_split: float = 0.70
     val_split: float = 0.15
     test_split: float = 0.15
+    max_ratio: int = 5
+    calibration_fraction: float = 0.30
     synthetic_augmentation: bool = True
 
 
 class AugmentationSettings(BaseModel):
     """Stable Diffusion and FID gate settings for Synthetic Augmentation Batches."""
 
+    seed_scope: str = "all"
+    batch_size: int = 200
+    num_variations: int = 3
+    strength: float = 0.15
     fid_threshold: float = 50.0
     sd_num_inference_steps: int = 50
     sd_guidance_scale: float = 7.5
@@ -87,7 +110,6 @@ class EvaluationSettings(BaseModel):
 
     conformal_coverage: float = 0.95
     ece_bins: int = 15
-    calibration_temperature: float = 1.0
 
 
 class PathSettings(BaseModel):
@@ -100,23 +122,21 @@ class PathSettings(BaseModel):
     models: str = "outputs/models"
     results: str = "outputs/results"
     figures: str = "outputs/figures"
-    thesis_figures: str = "thesis/figures"
     logs: str = "logs"
 
 
-def _resolve_config_dir() -> Path:
-    """Locate the repository ``config/`` directory containing base and env YAMLs."""
-    repo_candidate = Path(__file__).resolve().parents[2] / "config"
-    if repo_candidate.is_dir():
-        return repo_candidate
-    return Path.cwd() / "config"
+def _config_path() -> Path:
+    """Locate ``config.yaml`` at the repository root, else in the working directory."""
+    repo_candidate = Path(__file__).resolve().parents[2] / "config.yaml"
+    return repo_candidate if repo_candidate.is_file() else Path.cwd() / "config.yaml"
 
 
 class Settings(BaseSettings):
-    """Top-level settings loading hierarchical YAML configs with env overrides."""
+    """Top-level settings: ``config.yaml``, then ``XRAY_`` env vars, then explicit kwargs."""
 
     model: ModelSettings = ModelSettings()
     training: TrainingSettings = TrainingSettings()
+    runs: dict[str, RunSettings] = {}
     data: DataSettings = DataSettings()
     augmentation: AugmentationSettings = AugmentationSettings()
     evaluation: EvaluationSettings = EvaluationSettings()
@@ -130,44 +150,16 @@ class Settings(BaseSettings):
     )
 
     def __init__(self, **values: Any) -> None:
-        """Load ``base.yaml``, merge environment overrides, then explicit kwargs."""
-        env = os.getenv("APP_ENV", "dev").lower()
-        config_dir = _resolve_config_dir()
-        base_path = config_dir / "base.yaml"
-        env_path = config_dir / f"{env}.yaml"
-
-        config_dict: dict[str, Any] = {}
-
-        if base_path.exists():
-            with open(base_path, encoding="utf-8") as f:
-                loaded = yaml.safe_load(f)
-                if isinstance(loaded, dict):
-                    config_dict = loaded
-
-        if env_path.exists():
-            with open(env_path, encoding="utf-8") as f:
-                env_loaded = yaml.safe_load(f)
-                if isinstance(env_loaded, dict):
-                    for section, values_dict in env_loaded.items():
-                        if (
-                            section in config_dict
-                            and isinstance(config_dict[section], dict)
-                            and isinstance(values_dict, dict)
-                        ):
-                            config_dict[section].update(values_dict)
-                        else:
-                            config_dict[section] = values_dict
-
-        for section, values_dict in values.items():
-            if (
-                section in config_dict
-                and isinstance(config_dict[section], dict)
-                and isinstance(values_dict, dict)
-            ):
-                config_dict[section].update(values_dict)
+        """Load ``config.yaml`` and merge explicit keyword overrides section by section."""
+        path = _config_path()
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None
+        config_dict: dict[str, Any] = loaded if isinstance(loaded, dict) else {}
+        for section, override in values.items():
+            current = config_dict.get(section)
+            if isinstance(current, dict) and isinstance(override, dict):
+                current.update(override)
             else:
-                config_dict[section] = values_dict
-
+                config_dict[section] = override
         super().__init__(**config_dict)
 
 

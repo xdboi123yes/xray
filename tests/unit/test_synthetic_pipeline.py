@@ -494,6 +494,8 @@ def test_generate_synthetics_cli_supports_configurable_multibatch_flags(tmp_path
             "45.0",
             "--qualitative-grid-path",
             str(grid_path),
+            "--summary-path",
+            str(tmp_path / "generation_summary.json"),
             "--resume",
         ],
         pipeline=fake_pipeline,
@@ -508,78 +510,23 @@ def test_generate_synthetics_cli_supports_configurable_multibatch_flags(tmp_path
     assert (out_dir / "synthetic_metadata.csv").is_file()
     assert grid_path.is_file()
 
+    import json
+
+    recorded = json.loads((tmp_path / "generation_summary.json").read_text())
+    assert {k: recorded[k] for k in ("seed_scope", "batch_size", "num_variations", "fid_threshold",
+                                     "accepted_images", "batches_accepted", "batches_rejected",
+                                     "non_train_patient_overlap", "qualitative_grid_exists")} == {
+        "seed_scope": "all", "batch_size": 2, "num_variations": 3, "fid_threshold": 45.0,
+        "accepted_images": 9, "batches_accepted": 2, "batches_rejected": 1,
+        "non_train_patient_overlap": 0, "qualitative_grid_exists": True,
+    }
+
     # Verify default CLI flags process all seeds (not a hardcoded 5-seed sample)
     default_args = generate_synthetics.parse_args([])
     assert default_args.seed_scope == "all"
     assert default_args.max_seeds is None
     assert default_args.num_variations == 3
     assert default_args.resume is True
-
-
-def test_production_notebook_runs_synthetics_before_tier2_and_keeps_a8_real_only() -> None:
-    import json
-    import re
-
-    from tcrp.training import AblationRunner
-
-    repo_root = Path(__file__).resolve().parents[2]
-    nb_path = repo_root / "notebooks" / "xray_colab_produce_all.ipynb"
-    nb = json.loads(nb_path.read_text(encoding="utf-8"))
-    cell_sources = [
-        "".join(c["source"]) if isinstance(c["source"], list) else str(c["source"])
-        for c in nb["cells"]
-    ]
-
-    # Locate config, synthetic generation, and model training code cells
-    config_src = next(src for src in cell_sources if "TRAIN_HP =" in src and "STEPS =" in src)
-    synth_idx = next(
-        i for i, src in enumerate(cell_sources) if re.search(r"produce\(\s*'synthetic_generation'", src)
-    )
-    train_idx = next(
-        i
-        for i, src in enumerate(cell_sources)
-        if re.search(r"produce\(\s*'train_tier2_efficientnet'", src)
-    )
-
-    assert synth_idx < train_idx, (
-        "Synthetic generation cell must execute BEFORE Tier 2 model training in the production notebook."
-    )
-
-    # Synthetic generation enabled in STEPS and listed as an NIH consumer
-    assert "'synthetic_generation':     {'run': True" in config_src
-    assert "'synthetic_generation'" in config_src.split("NIH_CONSUMERS")[1].split("CHEXPERT_CONSUMERS")[0]
-
-    # Synthetic generation cell passes configurable multi-batch CLI arguments
-    synth_src = cell_sources[synth_idx]
-    for flag in (
-        "scripts/generate_synthetics.py",
-        "--seed-scope",
-        "--batch-size",
-        "--num-variations",
-        "--fid-threshold",
-        "--seed",
-    ):
-        assert flag in synth_src, f"Synthetic cell missing configurable CLI flag {flag}"
-    assert "data/synthetic/fid_log.csv" in synth_src
-
-    # Tier 2 base training uses accepted synthetics; Tier 1 stays real-only
-    train_src = cell_sources[train_idx]
-    assert "use_synthetic=False, num_workers=" not in train_src, (
-        "Training helper must not hardcode use_synthetic=False for all base models."
-    )
-    assert "use_synthetic={hp['use_synthetic']" in train_src or "use_synthetic={hp.get('use_synthetic'" in train_src
-    assert "'train_tier1'" in config_src and "use_synthetic=False" in config_src
-    assert "use_synthetic=True" in config_src
-    assert "data/synthetic/synthetic_metadata.csv" in train_src
-
-    # No-synthetic ablation (A8) remains strictly real-only in AblationRunner and notebook
-    runner = AblationRunner()
-    assert "--no-synthetic" in runner.ablation_configs["A8"]["args"]
-    assert runner.ablation_configs["A8"]["overrides"].get("data.synthetic_augmentation") is False
-    assert "--no-synthetic" in runner.ablation_configs["A9"]["args"]
-    for syn_ab in ("A11", "A12", "A15"):
-        assert "--no-synthetic" not in runner.ablation_configs[syn_ab]["args"]
-    assert "'A8'" in train_src and "'A9'" in train_src
 
 
 def test_run_multi_batch_invokes_on_batch_complete_callback(tmp_path: Path) -> None:
@@ -672,24 +619,19 @@ def test_pytorch_fid_adapter_caches_real_directory_statistics(tmp_path: Path, mo
     assert compute_calls == [str(real_dir), str(synth_a), str(synth_b)]
 
 
-def test_makefile_and_notebook_match_synthetic_defaults() -> None:
+def test_cli_defaults_are_the_recorded_generation_parameters() -> None:
     import json
 
-    repo_root = Path(__file__).resolve().parents[2]
-    makefile_text = (repo_root / "Makefile").read_text(encoding="utf-8")
-    assert "--batch-size 200" in makefile_text
-    assert "--strength 0.15" in makefile_text
+    from scripts import generate_synthetics
 
-    nb = json.loads((repo_root / "notebooks" / "xray_colab_produce_all.ipynb").read_text(encoding="utf-8"))
-    cell_sources = [
-        "".join(c["source"]) if isinstance(c["source"], list) else str(c["source"])
-        for c in nb["cells"]
-    ]
-    config_src = next(src for src in cell_sources if "SYNTH_HP =" in src)
-    synth_src = next(src for src in cell_sources if "scripts/generate_synthetics.py" in src)
-    assert "batch_size=200" in config_src
-    assert "strength=0.15" in config_src
-    assert "'--strength'" in synth_src
+    repo_root = Path(__file__).resolve().parents[2]
+    recorded = json.loads((repo_root / "outputs/provenance/synthetic_generation_summary.json").read_text())
+    args = generate_synthetics.parse_args([])
+
+    assert (args.seed_scope, args.batch_size, args.num_variations, args.strength, args.fid_threshold) == (
+        recorded["seed_scope"], recorded["batch_size"], recorded["num_variations"],
+        recorded["strength"], recorded["fid_threshold"],
+    )
 
 
 def test_synthetic_audit_reports_recorded_generation_params_and_keeps_stage1_grid(tmp_path):

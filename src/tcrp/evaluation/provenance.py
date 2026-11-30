@@ -13,7 +13,6 @@ import json
 import math
 import os
 import platform
-import subprocess
 from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import combinations
@@ -21,6 +20,8 @@ from pathlib import Path
 from typing import Any
 
 import torch
+
+from tcrp.gitinfo import head_commit
 
 REQUIRED_SPLIT_NAMES = ("train", "val", "calibration", "test")
 REQUIRED_OVERLAP_PAIRS = tuple(
@@ -31,7 +32,7 @@ _SHA256_HEX_LEN = 64
 
 @dataclass(frozen=True)
 class ProvenanceVerificationResult:
-    """Outcome of verifying a persisted Track B provenance manifest."""
+    """Outcome of verifying a persisted provenance manifest."""
 
     valid: bool
     protocol: str
@@ -90,21 +91,6 @@ def compute_file_sha256(path: str | Path, chunk_bytes: int = 8 * 1024 * 1024) ->
         for chunk in iter(lambda: fh.read(chunk_bytes), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def _detect_git_commit() -> str:
-    """Return current git HEAD SHA or ``'unknown'`` outside a git repository."""
-    try:
-        res = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        commit = res.stdout.strip()
-        return commit if res.returncode == 0 and commit else "unknown"
-    except OSError:
-        return "unknown"
 
 
 def _normalize_artifact_key(path: Path, base_dir: Path | None) -> str:
@@ -321,7 +307,7 @@ def build_provenance_manifest(
 
     manifest: dict[str, Any] = {
         "protocol": protocol,
-        "git_commit": git_commit if git_commit is not None else _detect_git_commit(),
+        "git_commit": git_commit if git_commit is not None else head_commit(),
         "python": platform.python_version(),
         "torch": torch.__version__,
         "cuda": torch.version.cuda,

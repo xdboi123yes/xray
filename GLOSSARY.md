@@ -13,8 +13,12 @@ The lightweight screening classifier (MobileNetV2) that evaluates every incoming
 _Avoid_: baseline-only stage
 
 **Tier 2**:
-A single selected high-capacity specialist backbone (either EfficientNet-B4 or Ark+ Swin, never both combined) that evaluates escalated radiographs with uncertainty quantification.
+A single selected high-capacity specialist backbone (either EfficientNet-B4 or Swin-B, never both combined) that evaluates escalated radiographs with uncertainty quantification.
 _Avoid_: Stage-2 ensemble, combined backbone
+
+**Swin-B**:
+The Transformer Tier 2: a Swin-Base network initialised from general-domain ImageNet weights and fine-tuned on the Training Split.
+_Avoid_: Ark+, Ark+ Swin, domain-pretrained backbone, foundation model
 
 **Adaptive Routing Threshold**:
 The label-free confidence cutoff ($\tau_t$) updated via a deadband controller over a sliding FIFO window of recent Tier-1 confidences to regulate the escalation rate.
@@ -45,13 +49,17 @@ _Avoid_: validation set
 **Synthetic Augmentation Batch**:
 Synthetic pneumothorax radiographs generated from real Training Split pneumothorax seeds via Stable Diffusion img2img and admitted into training only when batch Inception-v3 FID meets the quality threshold.
 
-## Uncertainty & Revision Tracks
+## Uncertainty
 
 **Uncertainty Decomposition**:
 The Law of Total Variance split of Tier-2 predictive variance into within-augmentation epistemic variance (Monte Carlo Dropout) and between-augmentation input-perturbation sensitivity (Test-Time Augmentation).
 
-**Track A**:
-The non-rerun MDPI revision package updating text, notation, tables, figures, and transparent leakage disclosures against the submitted baseline results.
+## Reproduction
 
-**Track B**:
-The full patient-disjoint GPU rerun producing fresh checkpoints, leak-free synthetic data, updated tables/figures, latency benchmarks, and a SHA-256 provenance manifest.
+**Stage 1**:
+Everything that produces the trained models: the Patient-Disjoint Partition, the Synthetic Augmentation Batches, every training run, and the Tier-1 routing threshold.
+_Avoid_: training notebook
+
+**Stage 2**:
+Everything that turns trained models into reported evidence: calibration, every ablation row, external evaluation, statistics, figures, latency, and the provenance manifest.
+_Avoid_: evaluation notebook, Track B

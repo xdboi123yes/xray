@@ -1,9 +1,7 @@
-"""Training loop, lifecycle observers, ablation runner, and ONNX export."""
+"""Training loop and lifecycle observers."""
 
 from __future__ import annotations
 
-from tcrp.training.ablation import AblationRunner
-from tcrp.training.export import ONNXModelExporter
 from tcrp.training.observers import (
     CarbonTrackerObserver,
     CheckpointObserver,
@@ -23,7 +21,6 @@ from tcrp.training.trainer import (
 )
 
 __all__ = [
-    "AblationRunner",
     "CarbonTrackerObserver",
     "CheckpointManager",
     "CheckpointObserver",
@@ -31,7 +28,6 @@ __all__ = [
     "HistoryObserver",
     "LRLoggerObserver",
     "MLflowObserver",
-    "ONNXModelExporter",
     "Trainer",
     "TrainingConfig",
     "TrainingObserver",

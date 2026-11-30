@@ -1,8 +1,8 @@
 # Ablation Studies (A1-A15)
 
-The thesis evaluates a 15-row ablation matrix that isolates the contribution of
+The paper evaluates the A1-A15 ablation matrix (with A5b and A14b), which isolates the contribution of
 each component: tiered routing, the dynamic threshold, MC dropout, TTA,
-conformal prediction, synthetic / classical augmentation, the Ark+ backbone, and
+conformal prediction, synthetic / classical augmentation, the Swin-B backbone, and
 out-of-domain generalization.
 
 The canonical definition of every row lives in one place —
@@ -22,11 +22,11 @@ drift apart.
 | A8 | Without synthetic augmentation | MobileNetV2 | EfficientNet-B4 | MC + TTA |
 | A9 | Without any augmentation | MobileNetV2 | EfficientNet-B4 | MC + TTA |
 | A10 | Always Tier 2 (no routing) | — | EfficientNet-B4 | MC + TTA |
-| A11 | Tier 2 = Ark+ (no MC/TTA) | — | Ark+ Swin | None |
-| A12 | Tier 2 = Ark+ + MC + TTA | — | Ark+ Swin | MC + TTA |
-| A13 | Proposed tiered + Ark+ | MobileNetV2 | Ark+ Swin | MC + TTA + Conformal |
-| A14 | Zero-shot CheXpert | MobileNetV2 | Ark+ Swin | MC + TTA + Conformal |
-| A15 | A13 + Mixup/CutMix | MobileNetV2 | Ark+ Swin | MC + TTA + Conformal |
+| A11 | Tier 2 = Swin-B (no MC/TTA) | — | Swin-B | None |
+| A12 | Tier 2 = Swin-B + MC + TTA | — | Swin-B | MC + TTA |
+| A13 | Proposed tiered + Swin-B | MobileNetV2 | Swin-B | MC + TTA + Conformal |
+| A14 | Zero-shot CheXpert | MobileNetV2 | Swin-B | MC + TTA + Conformal |
+| A15 | A13 + Mixup/CutMix | MobileNetV2 | Swin-B | MC + TTA + Conformal |
 
 ## No fabricated numbers
 

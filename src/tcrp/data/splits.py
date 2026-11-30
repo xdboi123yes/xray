@@ -8,39 +8,49 @@ partitions, and verifies zero pairwise patient overlap.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from dataclasses import asdict, dataclass
-from typing import Any
 
 import pandas as pd
 import structlog
 from sklearn.model_selection import train_test_split
 
+from tcrp.gitinfo import head_commit
+
 log = structlog.get_logger(__name__)
+
+PROTOCOL_VERSION = "patient-disjoint-v1"
 
 
 @dataclass(frozen=True)
 class SplitCounts:
-    """Image and unique-patient counts for one dataset split."""
+    """Radiograph, patient, and label counts of one split, with the SHA-256 of its CSV."""
 
-    samples: int
+    rows: int
     patients: int
-    pneumothorax: int
-    no_finding: int
+    positives: int
+    negatives: int
+    isolated_pneumothorax: int
+    comorbid_pneumothorax: int
+    sha256: str
 
 
 @dataclass(frozen=True)
 class SplitSummary:
-    """Summary manifest for a generated Patient-Disjoint Partition."""
+    """The ``split_manifest.json`` payload of a generated Patient-Disjoint Partition."""
 
-    output_dir: str
-    image_dir: str
+    protocol: str
+    git_commit: str
     seed: int
     max_ratio: int
     calibration_fraction_of_dev: float
-    splits: dict[str, SplitCounts]
+    nih_total_images_on_disk: int | None
+    image_dir: str
     pairwise_patient_overlaps: dict[str, int]
+    totals: dict[str, int]
+    splits: dict[str, SplitCounts]
 
 
 def extract_patient_id(image_index: str) -> str:
@@ -98,6 +108,7 @@ def build_patient_disjoint_splits(
     max_ratio: int = 5,
     calibration_fraction: float = 0.30,
     verify_images: bool = True,
+    manifest_path: str | None = None,
 ) -> SplitSummary:
     """Build four-way Patient-Disjoint Partition CSVs and a verified manifest.
 
@@ -117,6 +128,9 @@ def build_patient_disjoint_splits(
         max_ratio: Cap on ``No Finding`` radiographs per ``Pneumothorax`` radiograph.
         calibration_fraction: Share of development patients reserved exclusively for
             the Calibration Split.
+        verify_images: Drop rows whose image is missing from ``image_dir``. The NIH
+            release is complete, so the metadata alone reproduces the on-disk splits.
+        manifest_path: Where to write ``split_manifest.json`` (default: ``output_dir``).
 
     Returns:
         A :class:`SplitSummary` recording verified image/patient counts and zero
@@ -151,7 +165,11 @@ def build_patient_disjoint_splits(
                 "Pass verify_images=False to build splits without disk verification."
             )
         existing_files = set(os.listdir(image_dir))
+        images_on_disk: int | None = len(existing_files)
         df_filtered = df_filtered[df_filtered["Image Index"].isin(existing_files)].copy()
+
+    else:
+        images_on_disk = None
 
     if len(df_filtered) == 0:
         raise ValueError("No qualifying radiograph rows found after filtering.")
@@ -205,34 +223,45 @@ def build_patient_disjoint_splits(
     for name, split_df in split_frames.items():
         out_path = os.path.join(output_dir, f"{name}.csv")
         split_df[cols_to_save].to_csv(out_path, index=False)
+        positive = split_df["Label"] == 1
+        isolated = positive & (split_df["Finding Labels"] == "Pneumothorax")
+        with open(out_path, "rb") as fh:
+            digest = hashlib.sha256(fh.read()).hexdigest()
         split_counts[name] = SplitCounts(
-            samples=int(len(split_df)),
+            rows=int(len(split_df)),
             patients=int(split_df["Patient ID"].nunique()),
-            pneumothorax=int((split_df["Label"] == 1).sum()),
-            no_finding=int((split_df["Label"] == 0).sum()),
+            positives=int(positive.sum()),
+            negatives=int((~positive).sum()),
+            isolated_pneumothorax=int(isolated.sum()),
+            comorbid_pneumothorax=int((positive & ~isolated).sum()),
+            sha256=digest,
         )
 
-    image_dir_txt = os.path.join(output_dir, "image_dir.txt")
-    with open(image_dir_txt, "w", encoding="utf-8") as f:
+    with open(os.path.join(output_dir, "image_dir.txt"), "w", encoding="utf-8") as f:
         f.write(image_dir)
 
     summary = SplitSummary(
-        output_dir=output_dir,
-        image_dir=image_dir,
+        protocol=PROTOCOL_VERSION,
+        git_commit=head_commit(),
         seed=seed,
         max_ratio=max_ratio,
         calibration_fraction_of_dev=calibration_fraction,
-        splits=split_counts,
+        nih_total_images_on_disk=images_on_disk,
+        image_dir=image_dir,
         pairwise_patient_overlaps=overlaps,
+        totals={
+            "rows": sum(c.rows for c in split_counts.values()),
+            "patients": sum(c.patients for c in split_counts.values()),
+            "positives": sum(c.positives for c in split_counts.values()),
+            "negatives": sum(c.negatives for c in split_counts.values()),
+        },
+        splits=split_counts,
     )
 
-    manifest_path = os.path.join(output_dir, "split_manifest.json")
-    manifest_payload: dict[str, Any] = {
-        **asdict(summary),
-        "splits": {k: asdict(v) for k, v in split_counts.items()},
-    }
-    with open(manifest_path, "w", encoding="utf-8") as f:
-        json.dump(manifest_payload, f, indent=2)
+    target = manifest_path or os.path.join(output_dir, "split_manifest.json")
+    os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as f:
+        json.dump(asdict(summary), f, indent=2)
 
     log.info("Patient-Disjoint Partition built", output_dir=output_dir, overlaps=overlaps)
     return summary

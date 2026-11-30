@@ -1,7 +1,6 @@
-"""Canonical specification of the A1-A15 thesis ablation matrix.
+"""Canonical specification of the A1-A15 ablation matrix.
 
-This is the single source of truth for the full ablation table defined in
-``PLAN.md`` section 5.4. Both ``build_ablation_json.py`` (which compiles the
+This is the single source of truth for the full ablation table. Both ``build_ablation_json.py`` (which compiles the
 dashboard table) and ``evaluate_ablation.py`` (which computes the genuine
 metrics on Colab) import these specs, so the display metadata and the
 evaluation configuration never drift apart.
@@ -22,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 # Default uncertainty pass counts. "No MC/TTA" configurations collapse to a
-# single pass each, matching the AblationRunner's --no-mc-tta convention.
+# single Tier 2 pass.
 MC_PASSES_DEFAULT = 20
 TTA_PASSES_DEFAULT = 10
 
@@ -30,7 +29,7 @@ TTA_PASSES_DEFAULT = 10
 TIER1_WEIGHTS = "outputs/models/best_tier1_mobilenet.pth"
 CORE_TIER2_WEIGHTS = {
     "efficientnet_b4": ["outputs/models/best_tier2_efficientnet.pth"],
-    # Ark+ checkpoints have been saved under both spellings across runs.
+    # Swin-B (`ark_plus` backbone) checkpoints have been saved under both spellings across runs.
     "ark_plus": [
         "outputs/models/best_tier2_ark_plus.pth",
         "outputs/models/best_tier2_arkplus.pth",
@@ -83,7 +82,7 @@ class AblationSpec:
         return CORE_TIER2_WEIGHTS.get(self.backbone, [f"outputs/models/best_tier2_{self.backbone}.pth"])
 
 
-# Full A1-A15 matrix (PLAN.md section 5.4). The A1-A7 progression is cumulative
+# Full A1-A15 matrix. The A1-A7 progression is cumulative
 # so every row is distinct: routing, then dynamic threshold, then MC, then TTA,
 # then conformal. A8/A9 reuse the A6 configuration with retrained Tier 2 weights.
 ABLATION_SPECS: list[AblationSpec] = [
@@ -245,10 +244,10 @@ ABLATION_SPECS: list[AblationSpec] = [
     AblationSpec(
         ablation_id="A11",
         run_name="A11_ArkPlus_Only_NoMCTTA",
-        name="Tier 2 = Ark+ (No MC/TTA)",
-        description="Ark+ Swin Tier 2 evaluated standalone with a single forward pass.",
+        name="Tier 2 = Swin-B (No MC/TTA)",
+        description="Swin-B Tier 2 evaluated standalone with a single forward pass.",
         tier1="None",
-        tier2="Ark+ Swin",
+        tier2="Swin-B",
         routing="All Escalated",
         uncertainty="None",
         mode="single_tier2",
@@ -258,10 +257,10 @@ ABLATION_SPECS: list[AblationSpec] = [
     AblationSpec(
         ablation_id="A12",
         run_name="A12_ArkPlus_Only_MC_TTA",
-        name="Tier 2 = Ark+ + MC + TTA",
-        description="Ark+ Swin Tier 2 evaluated standalone with MC dropout and TTA.",
+        name="Tier 2 = Swin-B + MC + TTA",
+        description="Swin-B Tier 2 evaluated standalone with MC dropout and TTA.",
         tier1="None",
-        tier2="Ark+ Swin",
+        tier2="Swin-B",
         routing="All Escalated",
         uncertainty="MC + TTA",
         mode="single_tier2",
@@ -273,10 +272,10 @@ ABLATION_SPECS: list[AblationSpec] = [
     AblationSpec(
         ablation_id="A13",
         run_name="A13_Tiered_ArkPlus",
-        name="Proposed Tiered + Ark+",
-        description="Tiered MobileNetV2 (T1) + Ark+ (T2) with dynamic routing, MC, TTA, conformal.",
+        name="Proposed Tiered + Swin-B",
+        description="Tiered MobileNetV2 (T1) + Swin-B (T2) with dynamic routing, MC, TTA, conformal.",
         tier1="MobileNetV2",
-        tier2="Ark+ Swin",
+        tier2="Swin-B",
         routing="Dynamic Threshold",
         uncertainty="MC + TTA + Conformal",
         mode="external",
@@ -292,7 +291,7 @@ ABLATION_SPECS: list[AblationSpec] = [
         name="Zero-Shot CheXpert",
         description="Out-of-domain validation of A13 evaluated zero-shot on the CheXpert cohort.",
         tier1="MobileNetV2",
-        tier2="Ark+ Swin",
+        tier2="Swin-B",
         routing="Dynamic Threshold",
         uncertainty="MC + TTA + Conformal",
         mode="external",
@@ -310,7 +309,7 @@ ABLATION_SPECS: list[AblationSpec] = [
         description="A13 evaluated zero-shot on an expanded patient-disjoint CheXpert cohort "
         "(definitive-label frontals, one image per patient).",
         tier1="MobileNetV2",
-        tier2="Ark+ Swin",
+        tier2="Swin-B",
         routing="Dynamic Threshold",
         uncertainty="MC + TTA + Conformal",
         mode="external",
@@ -325,9 +324,9 @@ ABLATION_SPECS: list[AblationSpec] = [
         ablation_id="A15",
         run_name="A15_Mixup_Cutmix",
         name="Mixup/CutMix Regularized",
-        description="A13 configuration with an Ark+ Tier 2 trained using Mixup/CutMix regularization.",
+        description="A13 configuration with a Swin-B Tier 2 trained using Mixup/CutMix regularization.",
         tier1="MobileNetV2",
-        tier2="Ark+ Swin",
+        tier2="Swin-B",
         routing="Dynamic Threshold",
         uncertainty="MC + TTA + Conformal",
         mode="tiered",

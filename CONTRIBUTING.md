@@ -1,20 +1,12 @@
-# Contributing to ThoraxAI
+# Contributing
 
-Thank you for contributing to our Bachelor Thesis Clinical Decision Support System!
+`src/tcrp/` is the library; `scripts/` holds the command-line entry points that produce every reported number. Import boundaries between `tcrp` modules are enforced by `import-linter` (`pyproject.toml`), and `CODING_STANDARDS.md` holds the review rules.
 
-## Architectural Guidelines
-All contributions must adhere to the layered system design:
-- **Core Layer:** Pure algorithmic and model definition logic. No dependencies on application, web, or legacy shims.
-- **Application Layer:** Orchestrates business logic, DTO mapping, and execution flow.
-- **Infrastructure Layer:** Database adapters, MLflow tracking, PyTorch trainers, and exporters.
-- **Web Layer:** API endpoints, WebSockets streaming, and React frontend assets.
+Before opening a pull request:
 
-## Quality Gates & Verification
-Before pushing your changes, please run:
 ```bash
 make lint
-make check-imports
-make check-lang
 make test
 ```
-All checks must compile and verify green before opening a pull request.
+
+Changing a number in `paper/` also needs its check in `tests/unit/test_manuscript.py`.

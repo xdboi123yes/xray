@@ -63,16 +63,16 @@ logs/
 
 # ──────────────────────────────────────────────────────────────────
 # LaTeX build artefacts (make paper)
-# ──────────────────────────────────────────────────────────────────
-paper/mdpi/**/*.aux
-paper/mdpi/**/*.bbl
-paper/mdpi/**/*.blg
-paper/mdpi/**/*.fdb_latexmk
-paper/mdpi/**/*.fls
-paper/mdpi/**/*.out
-paper/mdpi/**/*-eps-converted-to.pdf
-paper/mdpi/track_a_no_rerun/manuscript_*.pdf
-paper/mdpi/track_b_rerun/manuscript_*.pdf
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out
+paper/*-eps-converted-to.pdf
+paper/Definitions/*-eps-converted-to.pdf
+paper/manuscript_*.pdf
 
 # ──────────────────────────────────────────────────────────────────
 # Data — NEVER push (45+ GB NIH dataset)
@@ -95,7 +95,7 @@ outputs/*
 !outputs/results/
 outputs/results/*
 !outputs/results/ablation.json
-# Verified Track B evidence the manuscript reports (tests/unit/test_track_b_manuscript.py).
+# Verified evidence the manuscript reports (tests/unit/test_manuscript.py).
 # Per-image prediction CSVs stay local: they carry NIH patient metadata.
 !outputs/results/A*.json
 !outputs/results/benchmark_latency.json
@@ -110,8 +110,12 @@ outputs/results/*
 !outputs/results/*.source.json
 !outputs/provenance/
 outputs/provenance/*
-# SHA-256 anchor for every tracked result and paper figure (Track B rerun).
+# SHA-256 anchor for every result, plus the provenance records it pins (small JSON/TXT).
 !outputs/provenance/rerun_manifest.json
+!outputs/provenance/split_manifest.json
+!outputs/provenance/stage1_training_summary.json
+!outputs/provenance/synthetic_generation_summary.json
+!outputs/provenance/requirements-lock.txt
 *.pth
 *.pt
 *.onnx
@@ -209,3 +213,4 @@ temp/
 # Colab transient flags
 # ──────────────────────────────────────────────────────────────────
 .deps_installed
+release/
