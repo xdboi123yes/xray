@@ -3,8 +3,12 @@ import json
 import math
 import os
 import sys
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
 
 import mlflow
+import pandas as pd
 import torch
 from torch.utils.data import DataLoader
 from tqdm import tqdm
@@ -15,7 +19,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 from tcrp.config import get_settings
 from tcrp.data.augmentation import ClassicalAugmentation
 from tcrp.data.datasets import NIHChestXrayDataset, smoke_subset
-from tcrp.evaluation.metrics import compute_all_metrics
+from tcrp.evaluation.metrics import compute_all_metrics, expected_calibration_error
+from tcrp.evaluation.provenance import result_source, write_source_sidecar
 from tcrp.models import ModelFactory, TieredSystem
 from tcrp.uncertainty.calibration import calibrate_temperature
 from tcrp.uncertainty.conformal import ConformalPredictor
@@ -66,6 +71,51 @@ def load_model_weights(model, weights_path, device):
     if isinstance(checkpoint, dict) and 'model_state_dict' in checkpoint:
         checkpoint = checkpoint['model_state_dict']
     model.load_state_dict(checkpoint)
+
+def write_results(
+    results_dir: str | Path,
+    run_name: str,
+    *,
+    image_ids: Sequence[str],
+    y_true: Sequence[int],
+    y_probs: Sequence[float],
+    tiers: Sequence[int],
+    summary: dict[str, Any],
+    source: dict[str, Any],
+    ece_bins: int = 15,
+) -> Path:
+    """Write ``<run_name>.json`` (metrics incl. ECE) and the per-image probabilities behind it.
+
+    The probabilities go to ``<run_name>_predictions.csv`` with a ``.source.json`` sidecar, so the
+    pooled ECE can be recomputed or re-binned without rerunning the cascade.
+    """
+    out_dir = Path(results_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    metrics = compute_all_metrics(y_true, y_probs, threshold=0.5)
+    metrics["ece"] = expected_calibration_error(y_true, y_probs, n_bins=ece_bins)
+
+    predictions_path = out_dir / f"{run_name}_predictions.csv"
+    pd.DataFrame(
+        {
+            "image_id": list(image_ids),
+            "y_true": list(y_true),
+            "tier": list(tiers),
+            "tiered_prob": list(y_probs),
+        }
+    ).to_csv(predictions_path, index=False)
+    write_source_sidecar(predictions_path, source)
+
+    json_path = out_dir / f"{run_name}.json"
+    payload = {
+        "run_name": run_name,
+        **summary,
+        "predictions": predictions_path.name,
+        "source": source,
+        "metrics": metrics,
+    }
+    json_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return json_path
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate Tiered System")
@@ -268,8 +318,10 @@ def main() -> None:
     
     print(f"Evaluating {len(test_dataset)} images...")
     
-    y_true = []
-    y_probs = []
+    y_true: list[int] = []
+    y_probs: list[float] = []
+    eval_image_ids: list[str] = []
+    tiers: list[int] = []
     conformal_probs: list[list[float]] = []
     conformal_labels: list[int] = []
     tier2_count = 0
@@ -287,8 +339,10 @@ def main() -> None:
         # 'Pneumothorax' is class 1. If prediction is Pneumothorax, confidence applies to class 1.
         prob = result.confidence if result.prediction == 'Pneumothorax' else 1.0 - result.confidence
             
-        y_probs.append(prob)
-        
+        y_probs.append(float(prob))
+        eval_image_ids.append(str(image_id))
+        tiers.append(int(result.tier_used))
+
         if result.tier_used == 2:
             tier2_count += 1
             if cp.q_hat is not None:
@@ -299,8 +353,6 @@ def main() -> None:
             
         total_inference_time += result.inference_time_ms
         
-    metrics = compute_all_metrics(y_true, y_probs, threshold=0.5)
-    
     percent_tier2 = (tier2_count / len(test_dataset)) * 100
     avg_inference_time = total_inference_time / len(test_dataset)
     conformal_extra: dict[str, object] = {}
@@ -319,12 +371,54 @@ def main() -> None:
             "conformal_coverage_class1": cp_report.coverage_class1,
         }
     
+    temperature_note = (
+        f"temperature-scaled (T={temperature:.3f}, fitted on val.csv)"
+        if temperature != 1.0
+        else "raw softmax"
+    )
+    source = result_source(
+        "scripts/evaluate_tiered.py",
+        [test_csv, tier1_path, tier2_path, threshold_path],
+        routing={
+            "mode": "dynamic" if args.dynamic_threshold else "static",
+            "tau0": static_threshold,
+            "window": settings.model.threshold_window_size,
+            "delta": settings.model.threshold_delta if args.dynamic_threshold else 0.0,
+        },
+        passes={"mc": settings.model.mc_dropout_passes, "tta": settings.model.tta_passes},
+        probabilities=f"Tier 1 raw softmax; Tier 2 {temperature_note}",
+        limit=args.limit,
+    )
+    # The JSON doubles as the skip-existing marker for the ablation runner and keeps the
+    # numbers after a Colab reset wipes the MLflow store.
+    results_marker = write_results(
+        "outputs/results",
+        args.run_name,
+        image_ids=eval_image_ids,
+        y_true=y_true,
+        y_probs=y_probs,
+        tiers=tiers,
+        summary={
+            "tier2_backbone": args.tier2_backbone,
+            "dynamic_threshold": bool(args.dynamic_threshold),
+            "temperature_val_fitted": temperature,
+            "percent_tier2": percent_tier2,
+            "flagged_for_review_rate": flagged_count / max(1, len(test_dataset)),
+            "avg_inference_time_ms": avg_inference_time,
+            **conformal_extra,
+        },
+        source=source,
+        ece_bins=settings.evaluation.ece_bins,
+    )
+    metrics = json.loads(results_marker.read_text(encoding="utf-8"))["metrics"]
+    print(f"Saved evaluation results to {results_marker}")
+
     print("\n--- Evaluation Results ---")
     print(f"Percent Tier 2: {percent_tier2:.2f}%")
     print(f"Avg Inference Time: {avg_inference_time:.2f} ms")
     for k, v in metrics.items():
         print(f"{k}: {v:.4f}")
-        
+
     if mlflow_on:
         mlflow.log_params({
             "dynamic_threshold": args.dynamic_threshold,
@@ -336,32 +430,6 @@ def main() -> None:
             "avg_inference_time_ms": avg_inference_time,
             **metrics
         })
-
-    # Persist headline metrics to a JSON marker. This lets the ablation runner
-    # detect that this evaluation is already complete (skip-existing) and keeps
-    # the final numbers around after a Colab session reset wipes the MLflow store.
-    try:
-        os.makedirs('outputs/results', exist_ok=True)
-        results_marker = os.path.join('outputs/results', f'{args.run_name}.json')
-        with open(results_marker, 'w') as rf:
-            json.dump(
-                {
-                    'run_name': args.run_name,
-                    'tier2_backbone': args.tier2_backbone,
-                    'dynamic_threshold': bool(args.dynamic_threshold),
-                    'temperature_val_fitted': temperature,
-                    'percent_tier2': percent_tier2,
-                    'flagged_for_review_rate': flagged_count / max(1, len(test_dataset)),
-                    'avg_inference_time_ms': avg_inference_time,
-                    **conformal_extra,
-                    'metrics': metrics,
-                },
-                rf,
-                indent=2,
-            )
-        print(f"Saved evaluation results marker to {results_marker}")
-    except Exception as dump_err:
-        print(f"Warning: could not write results marker: {dump_err}")
 
     if mlflow_on:
         mlflow.end_run()

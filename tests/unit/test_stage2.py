@@ -249,3 +249,10 @@ def test_forgetting_rerun_steps_keeps_every_other_completed_step(tmp_path: Path)
     assert pending_steps(rerun, root=tmp_path, state=state) == rerun
     assert pending_steps(plan, root=tmp_path, state=state)[0].name == "eval_A14"
     assert "eval_A13" in state["completed"] and "benchmark_latency" in state["completed"]
+
+
+def test_a13_step_declares_its_per_image_probabilities_and_their_source():
+    plan = build_stage2_plan(python="python")
+    a13 = plan[_names(plan).index("eval_A13")]
+    assert "outputs/results/A13_Tiered_ArkPlus_predictions.csv" in a13.outputs
+    assert "outputs/results/A13_Tiered_ArkPlus_predictions.csv.source.json" in a13.outputs
