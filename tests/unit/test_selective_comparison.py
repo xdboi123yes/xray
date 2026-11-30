@@ -27,3 +27,12 @@ def test_cascade_answers_what_a_selective_tier1_abstains_on() -> None:
 def test_refuses_a_comparison_with_no_escalated_cases() -> None:
     with pytest.raises(ValueError):
         compare([_row(1, 0.9, 0.9, False)])
+
+
+def test_routing_threshold_is_read_from_the_rows_and_refuses_mixed_routing() -> None:
+    from scripts.selective_comparison import routing_threshold
+
+    rows = [_row(1, 0.9, 0.9, False), _row(0, 0.6, 0.2, True)]
+    assert routing_threshold(rows) == {"tau_above": 0.6, "tau_at_most": 0.9}
+    with pytest.raises(ValueError):
+        routing_threshold([_row(1, 0.9, 0.9, True), _row(0, 0.6, 0.2, False)])

@@ -514,6 +514,12 @@ def test_transformer_tier2_is_described_as_the_imagenet_swin_b_it_was_trained_fr
     assert "pretrained on ImageNet-22k and fine-tuned on ImageNet-1k" in tex
 
 
+def _reader_text(tex: str) -> str:
+    """What a reader sees: title, abstract, and keywords (preamble macros in MDPI), then the body."""
+    front = [line for line in tex.splitlines() if line.startswith(("\\Title{", "\\abstract{", "\\keyword{"))]
+    return "\n".join(front) + "\n" + tex.split("\\begin{document}")[1].split("\\reftitle")[0]
+
+
 # --- Reviewer-risk pass (ticket 12) ------------------------------------------------------
 
 
@@ -537,7 +543,7 @@ def _outside_rev(text: str) -> str:
 
 
 def test_swin_b_rename_always_renders_blue_in_the_highlighted_copy() -> None:
-    body = _outside_rev(_tex().split("\\begin{document}")[1])
+    body = _outside_rev(_reader_text(_tex()))
     assert "Swin-B" not in body and "Swin-Base" not in body
 
 
@@ -729,7 +735,7 @@ def test_every_change_against_the_submitted_text_renders_blue() -> None:
     """Text outside \\rev{} must appear verbatim in the baseline's own text outside \\rev{}."""
     baseline = " ".join(_outside_rev(_TEX_COMMENT_RE.sub("", BASELINE.read_text(encoding="utf-8"))
                                      .replace("\\rev{", "\x00\\rev{")).split())
-    body = _tex().split("\\begin{document}")[1]
+    body = _reader_text(_tex())
     marked = body.replace("\\rev{", "\x00\\rev{")
     pieces = [" ".join(p.split()) for line in _outside_rev(marked).splitlines() for p in line.split("\x00")]
     black = [p for p in pieces if len(p) > 2 and p not in baseline and not p.startswith(_INVISIBLE)]
@@ -747,7 +753,6 @@ _UNTRACKED_NUMBERS = {
     "3.13": "Python 3.13 (requirements-lock.txt)",
     "6.3": "incidence, roberts2023bts",
     "100,000": "incidence denominator, roberts2023bts",
-    "256": "NIH image size mentioned in preprocessing",
     "512": "synthetic output resolution 512x512",
     "2048": "Inception-v3 feature dimension",
     "1918": "affiliation name",
@@ -773,7 +778,11 @@ def _numeric_values(payload: Any) -> list[float]:
 
 
 def _traceable_numbers() -> set[str]:
-    """Every rendering (0-4 decimals, as fraction or percent) of a tracked artifact's numbers."""
+    """Every rendering (0-4 decimals, as fraction or percent) of a tracked artifact's numbers.
+
+    A net for decimals and thousands: small integers (e.g. 55) render from unrelated values by
+    chance, so a wrong rounded percentage needs its own derivation test, as the 56% one has.
+    """
     values = [v for path in RESULTS.glob("*.json") for v in _numeric_values(json.loads(path.read_text()))]
     values += [v for path in RESULTS.glob("*.csv") if "predictions" not in path.name
                for v in _numeric_values(_csv(path.name))]
@@ -793,8 +802,7 @@ def _traceable_numbers() -> set[str]:
 
 
 def test_every_manuscript_number_traces_to_an_artifact_or_a_stated_reason() -> None:
-    tex = _tex()
-    body = tex[tex.index("\\begin{document}"):tex.index("\\reftitle")]
+    body = _reader_text(_tex()).replace("SHA-256", "SHA")
     body = re.sub(r"\\(ref|cite|label|url|includegraphics)(\[[^\]]*\])?\{[^}]*\}", "", body)
     numbers = re.findall(r"(?<![\w.])\d+(?:\{,\}\d{3}|,\d{3})*(?:\.\d+)?", body)
     traceable = _traceable_numbers()

@@ -51,6 +51,7 @@ paper:             ## Build the clean and highlighted manuscripts
 
 paper-preview:     ## Render the highlighted manuscript to outputs/paper_preview/page-NN.png (needs gs)
 	@mkdir -p outputs/paper_preview
+	rm -f outputs/paper_preview/page-*.png
 	gs -q -dNOPAUSE -dBATCH -sDEVICE=png16m -r80 -sOutputFile=outputs/paper_preview/page-%02d.png paper/manuscript_highlighted.pdf
 	@echo "Pages in outputs/paper_preview/ (layout: footnotes, table placement, blue highlighting)"
 

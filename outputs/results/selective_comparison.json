@@ -23,7 +23,8 @@
     "input_sha256": "66a969ac3c6373116f9c948088439f7e63ba59f9e313769cb022ef2e48780ab5",
     "routing": {
       "mode": "static",
-      "tau": 0.75
+      "tau_above": 0.749710887670517,
+      "tau_at_most": 0.7500278353691101
     },
     "passes": "Tier 2 single pass",
     "probabilities": "raw (tier1_prob, tier2_prob, tiered_prob); decisions at 0.50"

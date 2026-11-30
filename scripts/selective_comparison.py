@@ -75,15 +75,30 @@ def load(path: Path = PREDICTIONS) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
+def routing_threshold(rows: list[dict[str, str]]) -> dict[str, float]:
+    """Bounds on the static tau the predictions were routed with, read from the rows themselves.
+
+    Escalated rows have Tier-1 confidence below tau and kept rows at or above it; a row that breaks
+    this means the file was not routed by one static threshold, and the comparison is refused.
+    """
+    conf = [max(float(r["tier1_prob"]), 1 - float(r["tier1_prob"])) for r in rows]
+    escalated = [conf[i] for i, r in enumerate(rows) if r["escalated"] == "True"]
+    kept = [conf[i] for i, r in enumerate(rows) if r["escalated"] != "True"]
+    if not escalated or not kept or max(escalated) >= min(kept):
+        raise ValueError("predictions were not routed by a single static Tier-1 threshold")
+    return {"tau_above": max(escalated), "tau_at_most": min(kept)}
+
+
 def report(predictions: Path = PREDICTIONS) -> dict[str, Any]:
     """The comparison plus a source record naming the input and its SHA-256."""
+    rows = load(predictions)
     return {
-        **compare(load(predictions)),
+        **compare(rows),
         "source": result_source(
             "scripts/selective_comparison.py",
             [predictions],
             input_sha256=compute_file_sha256(predictions),
-            routing={"mode": "static", "tau": 0.75},
+            routing={"mode": "static", **routing_threshold(rows)},
             passes="Tier 2 single pass",
             probabilities="raw (tier1_prob, tier2_prob, tiered_prob); decisions at 0.50",
         ),
