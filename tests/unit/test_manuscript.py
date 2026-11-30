@@ -636,14 +636,15 @@ def _selective() -> dict[str, Any]:
 
 
 def test_selective_comparison_summary_comes_from_the_pinned_predictions() -> None:
-    from scripts.selective_comparison import compare
-
     summary = _selective()
     pinned = _manifest_hashes()["outputs/results/tiered_predictions.csv"]
     assert summary["source"]["input_sha256"] == pinned
     csv_path = RESULTS / "tiered_predictions.csv"
     if not csv_path.is_file():
         pytest.skip("per-image predictions stay local (NIH patient metadata)")
+    # Imported here: it needs tcrp, and the manuscript CI job installs only pytest.
+    from scripts.selective_comparison import compare
+
     assert _sha256(csv_path) == pinned
     assert compare(_csv("tiered_predictions.csv")) == {k: v for k, v in summary.items() if k != "source"}
 
