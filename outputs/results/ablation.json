@@ -234,9 +234,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.6996336996336996,
-      "accuracy": 0.42574257425742573,
-      "ece": 0.40894602666987057
+      "auc_roc": 0.7076923076923076,
+      "accuracy": 0.43564356435643564,
+      "ece": 0.42086278684068434
     }
   },
   {
@@ -250,9 +250,9 @@
     "run_id": "",
     "provenance": "evaluation_json",
     "metrics": {
-      "auc_roc": 0.779524609375,
-      "accuracy": 0.6685,
-      "ece": 0.20517217011749742
+      "auc_roc": 0.77628046875,
+      "accuracy": 0.66875,
+      "ece": 0.1693174194395542
     }
   },
   {

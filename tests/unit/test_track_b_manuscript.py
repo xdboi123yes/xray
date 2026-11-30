@@ -321,6 +321,75 @@ def test_chexpert_threshold_recalibration_rows_match_a14b(
     ) in row
 
 
+
+def _line(text: str, marker: str) -> str:
+    """The single line of ``text`` containing ``marker`` (a paragraph, in the LaTeX source)."""
+    lines = [line for line in text.splitlines() if marker in line]
+    assert len(lines) == 1, f"expected one line containing {marker!r}, found {len(lines)}"
+    return lines[0]
+
+
+def _chexpert_runs() -> tuple[dict[str, Any], dict[str, Any]]:
+    return _json("A14_CheXpert_ZeroShot.json"), _json("A14b_CheXpert_Large_ZeroShot.json")
+
+
+def test_chexpert_prose_in_the_manuscript_matches_a14_and_a14b() -> None:
+    a14, a14b = _chexpert_runs()
+    tex = _tex()
+    ci14, m14 = a14["confidence_intervals"], a14["metrics"]
+    ci, m = a14b["confidence_intervals"], a14b["metrics"]
+    nih, rec = (a14b["operating_points"][k] for k in ("nih_val_youden", "recalibrated_from_reference"))
+    expected = {
+        "\\abstract{": [f"AUC {f3(m['auc_roc'])} on 4,000 patients"],
+        "\\textbf{External validation.}": [f"to {f3(m['auc_roc'])} on 4,000 CheXpert patients",
+                                            f"rose to {pct(a14b['percent_tier2'] / 100)}"],
+        "report zero-shot transfer of the proposed cascade": [
+            f"AUC fell to {f3(m14['auc_roc'])} with a patient-bootstrap 95\\% CI of "
+            f"{_ci(ci14['auc_patient_bootstrap_95ci'])}",
+            f"sensitivity ({f3(m14['sensitivity'])}, Wilson CI {_ci(ci14['sensitivity_wilson_95ci'])})",
+            f"AUC {f3(m['auc_roc'])} {_ci(ci['auc_patient_bootstrap_95ci'])}, sensitivity "
+            f"{f3(m['sensitivity'])} {_ci(ci['sensitivity_wilson_95ci'])}, and specificity "
+            f"{f3(m['specificity'])} {_ci(ci['specificity_wilson_95ci'])}",
+            f"escalated {pct(a14b['percent_tier2'] / 100)} of A14b",
+        ],
+        "\\textbf{Threshold recalibration.}": [
+            f"Youden point ({f3(nih['threshold'])}) barely changed A14b performance "
+            f"(sensitivity {f3(nih['sensitivity'])}, specificity {f3(nih['specificity'])})",
+            f"(Youden threshold {f3(rec['threshold'])})",
+            f"raised specificity to {f3(rec['specificity'])} {_ci(rec['specificity_wilson_95ci'])} but cut "
+            f"sensitivity to {f3(rec['sensitivity'])} {_ci(rec['sensitivity_wilson_95ci'])}",
+        ],
+    }
+    missing = [(marker, token) for marker, tokens in expected.items() for token in tokens
+               if token not in _line(tex, marker)]
+    assert missing == []
+
+
+def test_chexpert_numbers_in_the_response_letter_match_a14_and_a14b() -> None:
+    a14, a14b = _chexpert_runs()
+    letter = RESPONSE.read_text(encoding="utf-8")
+    ci14, m14 = a14["confidence_intervals"], a14["metrics"]
+    ci, m = a14b["confidence_intervals"], a14b["metrics"]
+    nih, rec = (a14b["operating_points"][k] for k in ("nih_val_youden", "recalibrated_from_reference"))
+    expected = {
+        "CheXpert zero-shot AUC is": [f"AUC is {f3(m14['auc_roc'])} on the 202-image cohort and "
+                                      f"**{f3(m['auc_roc'])} on the expanded"],
+        "Section 5.9, Table 11, and Figure 5 now report": [
+            f"gives AUC {f3(m14['auc_roc'])} (patient-bootstrap 95% CI {_ci(ci14['auc_patient_bootstrap_95ci'])})",
+            f"sensitivity {f3(m14['sensitivity'])} (Wilson CI {_ci(ci14['sensitivity_wilson_95ci'])})",
+            f"gives AUC {f3(m['auc_roc'])} {_ci(ci['auc_patient_bootstrap_95ci'])}, sensitivity "
+            f"{f3(m['sensitivity'])} {_ci(ci['sensitivity_wilson_95ci'])}, and specificity "
+            f"{f3(m['specificity'])} {_ci(ci['specificity_wilson_95ci'])}",
+            f"escalated {a14b['percent_tier2']:.1f}% of these",
+            f"Youden threshold ({f3(nih['threshold'])})",
+            f"recalibrated on A14 ({f3(rec['threshold'])}) raises specificity to {f3(rec['specificity'])} "
+            f"but cuts sensitivity to {f3(rec['sensitivity'])}",
+        ],
+    }
+    missing = [(marker, token) for marker, tokens in expected.items() for token in tokens
+               if token not in _line(letter, marker)]
+    assert missing == []
+
 def test_complexity_and_latency_table_matches_the_l4_benchmark() -> None:
     bench = _json("benchmark_latency.json")
     models = [bench["models"][k] for k in ("mobilenet_v2", "efficientnet_b4", "ark_plus")]
