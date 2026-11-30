@@ -115,7 +115,7 @@ The contradiction is resolved in both the text and the pipeline. Temperature sca
 
 ### R2-C6 — Adaptive threshold mechanism and pseudocode
 **Response:**
-Section 3.3 specifies the deadband controller (Equation 1), and Algorithm 1 (Table 1) gives step-by-step pseudocode covering the warm-up over the first W radiographs, the FIFO window, the deadband [0.65, 0.85], clamping to [0.50, 0.95], and the label-free update. Section 3.3 also states the initial threshold exactly. The ablation evaluator starts from the Tier-1 validation Youden point (τ₀ = 0.548), and the exported single-pass cascade starts from τ₀ = 0.75. Both converge to about 44% escalation because the controller saturates at τ_max (Section 5.5).
+Section 3.3 specifies the deadband controller (Equation 1), and Algorithm 1 (Table 1) gives step-by-step pseudocode covering the warm-up over the first W radiographs, the FIFO window, the deadband [0.65, 0.85], clamping to [0.50, 0.95], and the label-free update. Section 3.3 also states the initial threshold exactly. The ablation evaluator starts from the Tier-1 validation Youden point (τ₀ = 0.548), and the arrival-order analysis runs the same controller from τ₀ = 0.75. Both converge to about 44% escalation because the controller saturates at τ_max (Section 5.5). The paired statistical comparisons and the clinical operating points (Tables 5 and 10) instead use a single-pass cascade with a static τ = 0.75 (15.7% escalation), so that both models in each pair are scored on identical radiographs.
 
 ### R2-C7 — Sensitivity to sample arrival order
 **Response:**
