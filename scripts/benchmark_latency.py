@@ -30,7 +30,9 @@ import torch.nn as nn
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 
+from tcrp.config import get_settings
 from tcrp.data.augmentation import ClassicalAugmentation
+from tcrp.evaluation.seeding import add_seed_argument, seed_everything
 from tcrp.models import ModelFactory
 
 try:
@@ -223,7 +225,9 @@ def main() -> None:
     parser.add_argument("--escalation-from", type=str, default=None,
                         help="Result JSON whose measured percent_tier2 sets the escalation rate (e.g. A13)")
     parser.add_argument("--output", type=str, default="outputs/results/benchmark_latency.json")
+    add_seed_argument(parser, default=get_settings().evaluation.seed)
     args = parser.parse_args()
+    seed_everything(args.seed)
 
     device = torch.device(
         "cuda"
@@ -314,6 +318,7 @@ def main() -> None:
             "timed_iters": args.iters,
             "mc_passes": args.mc_passes,
             "tta_passes": args.tta_passes,
+            "seed": args.seed,
             "vectorized_micro_batch": args.micro_batch,
         },
         "preprocessing_cpu": preproc,

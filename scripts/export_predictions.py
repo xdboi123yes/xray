@@ -34,6 +34,7 @@ from tcrp.config import get_settings
 from tcrp.data.augmentation import ClassicalAugmentation
 from tcrp.data.datasets import NIHChestXrayDataset, smoke_subset
 from tcrp.evaluation.provenance import result_source, write_source_sidecar
+from tcrp.evaluation.seeding import add_seed_argument, seed_everything
 from tcrp.models import ModelFactory
 
 
@@ -149,7 +150,9 @@ def main() -> None:
         help="Path to save per-image validation predictions (used for validation-only routing grid search).",
     )
     parser.add_argument("--limit", type=int, default=None, help="Evaluate only the first N images (smoke runs; never for reported numbers)")
+    add_seed_argument(parser, default=get_settings().evaluation.seed)
     args = parser.parse_args()
+    seed_everything(args.seed)
 
     settings = get_settings()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -167,6 +170,7 @@ def main() -> None:
             tier2_backbone=args.tier2_backbone,
             routing={"mode": "static", "tau": esc_threshold},
             passes={"tier1_mc_for_uncertainty_column": args.mc_passes, "tier2": 1},
+            seed=args.seed,
             probabilities=(
                 "tiered_prob and prob_uncal raw softmax; prob_cal temperature-scaled "
                 f"(T={temperature:.3f}, fitted on val.csv)"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import random
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -92,3 +93,14 @@ def test_seed_defaults_to_the_evaluation_config_and_the_cli_overrides_it() -> No
 
 def test_result_source_records_the_seed() -> None:
     assert result_source("scripts/evaluate_tiered.py", [], seed=42)["seed"] == 42
+
+
+@pytest.mark.parametrize(
+    "script",
+    ["evaluate_tiered.py", "evaluate_chexpert.py", "evaluate_ablation.py", "export_predictions.py",
+     "benchmark_latency.py"],
+)
+def test_every_stage2_evaluator_takes_a_seed_and_applies_it(script: str) -> None:
+    source = (Path(__file__).resolve().parents[2] / "scripts" / script).read_text(encoding="utf-8")
+    assert "add_seed_argument(parser" in source
+    assert "seed_everything(" in source
