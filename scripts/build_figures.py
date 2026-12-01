@@ -17,15 +17,20 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+# The Stage 2 runner calls this file by path, which puts scripts/ (not the repo root) on sys.path.
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 os.environ["MPLCONFIGDIR"] = str(REPO_ROOT / ".matplotlib_cache")
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 
 from scripts.ablation_spec import ABLATION_BY_ID
 
@@ -38,7 +43,7 @@ MUTED = "#94a3b8"
 HIGHLIGHT = "#ea580c"  # orange for the best configuration
 
 
-def save_figure(fig: plt.Figure, name: str) -> None:
+def save_figure(fig: Figure, name: str) -> None:
     """Save ``fig`` at 300 DPI into ``paper/``."""
     PAPER_DIR.mkdir(parents=True, exist_ok=True)
     out = PAPER_DIR / name

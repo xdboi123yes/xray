@@ -60,6 +60,17 @@ def build_rerun_plan(plan: list[Step], names: list[str]) -> list[Step]:
     return selected
 
 
+def select_steps(plan: list[Step], rerun: list[str] | None, stop_after: str | None) -> list[Step]:
+    """The steps a launch covers: ``rerun`` and its dependents (or the whole plan), cut after ``stop_after``."""
+    steps = build_rerun_plan(plan, rerun) if rerun else plan
+    if stop_after is None:
+        return steps
+    names = [s.name for s in steps]
+    if stop_after not in names:
+        raise ValueError(f"stop-after step {stop_after!r} is not among the selected steps {names}")
+    return steps[: names.index(stop_after) + 1]
+
+
 def forget_completions(state: dict[str, Any], steps: list[Step]) -> None:
     """Drop the completion records of ``steps`` so the runner executes them again."""
     for step in steps:

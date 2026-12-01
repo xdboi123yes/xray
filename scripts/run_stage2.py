@@ -31,11 +31,12 @@ from tcrp.evaluation.provenance import check_result_files, compute_file_sha256
 from scripts.pipeline import (
     Stage,
     Step,
-    build_rerun_plan,
     forget_completions,
     load_state,
+    pending_steps,
     run,
     save_state,
+    select_steps,
 )
 
 STATE_PATH = "outputs/provenance/stage2_state.json"
@@ -250,7 +251,8 @@ def build_stage2_plan(
             inputs=("outputs/results/ablation.json", "outputs/results/A13_Tiered_ArkPlus.json",
                     "outputs/results/A14_CheXpert_ZeroShot.json",
                     "outputs/results/A14b_CheXpert_Large_ZeroShot.json"),
-            outputs=(),
+            outputs=("paper/ablation_overview.png", "paper/cross_dataset_generalization.png",
+                     "paper/reliability_diagram_15bin.png", "paper/synthetic_quality_grid.png"),
         ),
         Step(
             "benchmark_latency",
@@ -359,11 +361,33 @@ def main() -> None:
     parser.add_argument("--rerun", nargs="+", default=None, metavar="STEP",
                         help="Re-run these steps of a finished run plus every step built from their "
                              "outputs (e.g. --rerun eval_A14 eval_A14b); other results stay as they are.")
+    parser.add_argument("--stop-after", default=None, metavar="STEP",
+                        help="Stop once STEP finishes; later steps keep their outputs and completion "
+                             "records (e.g. --rerun eval_A13 --stop-after eval_A13).")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="Print the steps this launch would run and exit without running or "
+                             "changing anything.")
     parser.add_argument("--skip-stage1-check", action="store_true",
                         help="Do not verify Stage 1 checkpoint hashes (never for paper runs).")
     args = parser.parse_args()
 
     root = Path.cwd()
+    plan = build_stage2_plan(
+        n_boot=args.n_boot, mc_passes=args.mc_passes, tta_passes=args.tta_passes,
+        micro_batch=args.micro_batch, num_workers=args.num_workers,
+        chexpert_cache_dir=args.chexpert_cache_dir,
+    )
+    if args.smoke is not None and (args.rerun or args.stop_after):
+        sys.exit("[stage2] --smoke rehearses the whole plan; drop --rerun and --stop-after")
+    try:
+        selected = select_steps(plan, args.rerun, args.stop_after)
+    except ValueError as exc:
+        sys.exit(f"[stage2] {exc}")
+    if args.dry_run:
+        steps = selected if args.rerun else pending_steps(selected, root, load_state(root, STATE_PATH))
+        print(f"[stage2] DRY RUN would run: {' '.join(s.name for s in steps) or '(nothing)'}", flush=True)
+        sys.exit(0)
+
     missing = [p for p in STAGE1_INPUTS if not (root / p).is_file()]
     if missing:
         sys.exit(f"[stage2] Stage 1 artifacts missing; restore them from Drive first: {missing}")
@@ -373,20 +397,14 @@ def main() -> None:
             sys.exit("[stage2] Stage 1 verification failed: " + "; ".join(errors))
         print("[stage2] Stage 1 checkpoints match stage1_training_summary.json SHA-256 digests.", flush=True)
 
-    plan = build_stage2_plan(
-        n_boot=args.n_boot, mc_passes=args.mc_passes, tta_passes=args.tta_passes,
-        micro_batch=args.micro_batch, num_workers=args.num_workers,
-        chexpert_cache_dir=args.chexpert_cache_dir,
-    )
     if args.smoke is not None:
         sys.exit(0 if run_smoke(build_smoke_plan(plan, args.smoke), root, args.smoke)["green"] else 1)
     if args.rerun:
-        plan = build_rerun_plan(plan, args.rerun)
         state = load_state(root, STATE_PATH)
-        forget_completions(state, plan)
+        forget_completions(state, selected)
         save_state(root, STATE_PATH, state)
-        print(f"[stage2] RERUN {' '.join(s.name for s in plan)}", flush=True)
-    sys.exit(run(plan, root, STAGE2, args.drive_sync_dir))
+        print(f"[stage2] RERUN {' '.join(s.name for s in selected)}", flush=True)
+    sys.exit(run(selected, root, STAGE2, args.drive_sync_dir))
 
 
 if __name__ == "__main__":

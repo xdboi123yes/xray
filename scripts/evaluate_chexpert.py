@@ -10,10 +10,11 @@ import argparse
 import json
 import os
 import sys
+from typing import Any
 
 import mlflow
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 from tqdm import tqdm
 
 # Add src/ to path
@@ -53,7 +54,7 @@ def setup_mlflow_local(
         return False
 
 
-def load_model_weights(model, weights_path, device):
+def load_model_weights(model: torch.nn.Module, weights_path: str, device: torch.device) -> None:
     """Load weights into a model, unwrapping a training checkpoint if needed."""
     checkpoint = torch.load(weights_path, map_location=device)
     if isinstance(checkpoint, dict) and "model_state_dict" in checkpoint:
@@ -186,7 +187,7 @@ def main() -> None:
         raise SystemExit(2)
 
     image_size = settings.data.image_size
-    test_dataset = CheXpertDataset(
+    test_dataset: CheXpertDataset | Subset[Any] = CheXpertDataset(
         csv_file=chexpert_csv,
         transform=ClassicalAugmentation(image_size=image_size, is_training=False).pipeline,
     )
@@ -270,7 +271,7 @@ def main() -> None:
     }
     # Threshold recalibration: the NIH-validation routing threshold, this cohort's own (in-sample,
     # optimistic) Youden-J threshold, and optionally another cohort's Youden-J threshold (out-of-sample).
-    operating_points: dict[str, dict] = {
+    operating_points: dict[str, dict[str, Any]] = {
         "default_0.50": operating_point(y_true_arr, y_probs_arr, 0.5),
         "nih_val_youden": operating_point(y_true_arr, y_probs_arr, float(static_threshold)),
     }
