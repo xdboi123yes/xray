@@ -1,0 +1,33 @@
+{
+  "script": "scripts/evaluate_tiered.py",
+  "inputs": [
+    {
+      "path": "data/processed/test.csv",
+      "source": null
+    },
+    {
+      "path": "outputs/models/best_tier1_mobilenet.pth",
+      "source": null
+    },
+    {
+      "path": "outputs/models/best_tier2_ark_plus.pth",
+      "source": null
+    },
+    {
+      "path": "outputs/models/tier1_mobilenet_threshold.json",
+      "source": null
+    }
+  ],
+  "routing": {
+    "mode": "dynamic",
+    "tau0": 0.5481541752815247,
+    "window": 50,
+    "delta": 0.05
+  },
+  "passes": {
+    "mc": 20,
+    "tta": 10
+  },
+  "probabilities": "Tier 1 raw softmax; Tier 2 temperature-scaled (T=1.621, fitted on val.csv)",
+  "limit": null
+}

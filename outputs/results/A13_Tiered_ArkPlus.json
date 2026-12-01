@@ -4,23 +4,58 @@
   "dynamic_threshold": true,
   "temperature_val_fitted": 1.6205259561538696,
   "percent_tier2": 43.896907216494846,
-  "flagged_for_review_rate": 0.3171134020618557,
-  "avg_inference_time_ms": 2196.0671210517744,
+  "flagged_for_review_rate": 0.3183505154639175,
+  "avg_inference_time_ms": 2221.1585990713784,
   "conformal_q_hat": 0.8963778018951416,
-  "conformal_empirical_coverage": 0.9760450915922968,
-  "conformal_avg_set_size": 1.7224048849224989,
-  "conformal_singleton_rate": 0.2775951150775012,
-  "conformal_two_class_rate": 0.7224048849224989,
+  "conformal_empirical_coverage": 0.9765147956787225,
+  "conformal_avg_set_size": 1.7252231094410522,
+  "conformal_singleton_rate": 0.2747768905589479,
+  "conformal_two_class_rate": 0.7252231094410522,
   "conformal_empty_fallback_rate": 0.0,
-  "conformal_coverage_class0": 0.9749702026221693,
+  "conformal_coverage_class0": 0.9755661501787842,
   "conformal_coverage_class1": 0.9800443458980045,
+  "predictions": "A13_Tiered_ArkPlus_predictions.csv",
+  "source": {
+    "script": "scripts/evaluate_tiered.py",
+    "inputs": [
+      {
+        "path": "data/processed/test.csv",
+        "source": null
+      },
+      {
+        "path": "outputs/models/best_tier1_mobilenet.pth",
+        "source": null
+      },
+      {
+        "path": "outputs/models/best_tier2_ark_plus.pth",
+        "source": null
+      },
+      {
+        "path": "outputs/models/tier1_mobilenet_threshold.json",
+        "source": null
+      }
+    ],
+    "routing": {
+      "mode": "dynamic",
+      "tau0": 0.5481541752815247,
+      "window": 50,
+      "delta": 0.05
+    },
+    "passes": {
+      "mc": 20,
+      "tta": 10
+    },
+    "probabilities": "Tier 1 raw softmax; Tier 2 temperature-scaled (T=1.621, fitted on val.csv)",
+    "limit": null
+  },
   "metrics": {
-    "accuracy": 0.8682474226804123,
-    "auc_roc": 0.9259810570549006,
-    "sensitivity": 0.8453159041394336,
-    "specificity": 0.8736012207527976,
-    "f1": 0.7083523505248744,
-    "precision": 0.6095836606441477,
-    "mcc": 0.6400785183224414
+    "accuracy": 0.8680412371134021,
+    "auc_roc": 0.9260497631854823,
+    "sensitivity": 0.8496732026143791,
+    "specificity": 0.8723296032553408,
+    "f1": 0.7090909090909091,
+    "precision": 0.608424336973479,
+    "mcc": 0.6413728104923929,
+    "ece": 0.03687008783989345
   }
 }
