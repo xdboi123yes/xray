@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import math
 import os
 import sys
 import time
@@ -233,7 +234,9 @@ def predict_probs_uncertain_decomposed_at(
     if mc_passes > 1:
         _enable_mc_dropout(model)
     reps_per_forward = max(1, cfg.micro_batch // batch)
-    temps = [max(t, 1e-6) for t in temperatures]
+    if not temperatures or any(not math.isfinite(t) or t <= 0.0 for t in temperatures):
+        raise ValueError(f"temperatures must be finite and positive, got {temperatures!r}")
+    temps = [float(t) for t in temperatures]
 
     views = [images] + [_TTA_TRANSFORM(images) for _ in range(max(0, tta_passes - 1))]
     per_view_tensors: list[list[torch.Tensor]] = [[] for _ in temps]

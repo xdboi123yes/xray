@@ -211,8 +211,13 @@ def check_result_files(paths: Iterable[str | Path]) -> list[str]:
             errors.append(f"{path.name}: placeholder rows without real metrics: {placeholders}")
     for path in (p for p in files if p.suffix == ".csv"):
         frame = pd.read_csv(path)
-        escalated_mask = frame["escalated"].astype(bool) if "escalated" in frame.columns else None
         bad_cols = []
+        escalated_mask = None
+        if "escalated" in frame.columns:
+            if pd.api.types.is_bool_dtype(frame["escalated"]):
+                escalated_mask = frame["escalated"]
+            else:
+                bad_cols.append("escalated")
         for c in frame.columns:
             if "prob" not in c or not pd.api.types.is_numeric_dtype(frame[c]):
                 continue
