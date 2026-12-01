@@ -216,4 +216,5 @@ temp/
 # Colab transient flags
 # ──────────────────────────────────────────────────────────────────
 .deps_installed
+.workspace-parked
 release/
