@@ -106,10 +106,11 @@ class AugmentationSettings(BaseModel):
 
 
 class EvaluationSettings(BaseModel):
-    """Settings for split-conformal calibration and temperature scaling."""
+    """Settings for split-conformal calibration, temperature scaling and seeded inference."""
 
     conformal_coverage: float = 0.95
     ece_bins: int = 15
+    seed: int = 42
 
 
 class PathSettings(BaseModel):
