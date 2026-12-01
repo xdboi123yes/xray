@@ -28,6 +28,7 @@ from tcrp.evaluation.metrics import (
     negative_log_likelihood,
 )
 from tcrp.evaluation.provenance import result_source, write_source_sidecar
+from tcrp.evaluation.seeding import add_seed_argument, seed_everything
 from tcrp.models import ModelFactory, TieredSystem
 from tcrp.uncertainty.calibration import calibrate_temperature
 from tcrp.uncertainty.conformal import ConformalPredictor
@@ -137,9 +138,10 @@ def main() -> None:
     parser.add_argument('--tier2-backbone', type=str, default="efficientnet_b4", choices=["efficientnet_b4", "ark_plus"],
                         help="Tier 2 model backbone type")
     parser.add_argument('--limit', type=int, default=None, help="Evaluate only the first N images (smoke runs; never for reported numbers)")
-    args = parser.parse_args()
-
     settings = get_settings()
+    add_seed_argument(parser, default=settings.evaluation.seed)
+    args = parser.parse_args()
+    seed_everything(args.seed)
     
     mlflow_on = setup_mlflow_local()
     if mlflow_on:
@@ -401,6 +403,7 @@ def main() -> None:
         passes={"mc": settings.model.mc_dropout_passes, "tta": settings.model.tta_passes},
         probabilities=f"Tier 1 raw softmax; Tier 2 {temperature_note}",
         limit=args.limit,
+        seed=args.seed,
     )
     # The JSON doubles as the skip-existing marker for the ablation runner and keeps the
     # numbers after a Colab reset wipes the MLflow store.

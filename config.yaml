@@ -86,6 +86,7 @@ augmentation:
 evaluation:
   conformal_coverage: 0.95
   ece_bins: 15
+  seed: 42  # seeds MC Dropout masks and TTA views in the Stage 2 evaluators
 
 paths:
   data_raw: data/raw

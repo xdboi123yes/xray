@@ -33,7 +33,7 @@ import json
 import os
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import torch
 import torchvision.transforms as tv_transforms  # type: ignore[import-untyped]
@@ -65,6 +65,7 @@ from tcrp.evaluation.metrics import (
     negative_log_likelihood,
 )
 from tcrp.evaluation.provenance import result_source
+from tcrp.evaluation.seeding import add_seed_argument, seed_everything
 from tcrp.models import ModelFactory
 from tcrp.uncertainty.calibration import ModelWithTemperature
 from tcrp.uncertainty.conformal import ConformalPredictor
@@ -96,6 +97,7 @@ class EvalConfig:
     mc_passes: int | None = None
     tta_passes: int | None = None
     limit: int | None = None
+    seed: int = field(default_factory=lambda: get_settings().evaluation.seed)
 
 
 def pick_device() -> torch.device:
@@ -554,6 +556,8 @@ def evaluate_one(ablation_id: str, cfg: EvalConfig) -> None:
         f"amp={_autocast_enabled(cfg, device)}"
     )
 
+    # Reseed per row so a row's draws do not depend on which rows ran (or were skipped) before it.
+    seed_everything(cfg.seed)
     if spec.mode == "tiered":
         outcome = evaluate_tiered(spec, device, image_size, cfg)
     else:
@@ -589,6 +593,7 @@ def evaluate_one(ablation_id: str, cfg: EvalConfig) -> None:
         probabilities=(
             f"Tier 1 raw softmax; Tier 2 {tier2_probs}" if spec.mode == "tiered" else "raw softmax"
         ),
+        seed=cfg.seed,
     )
     payload: dict[str, object] = {
         "run_name": spec.run_name,
@@ -618,6 +623,7 @@ def build_config(args: argparse.Namespace) -> EvalConfig:
         mc_passes=args.mc_passes,
         tta_passes=args.tta_passes,
         limit=args.limit,
+        seed=args.seed,
     )
 
 
@@ -654,6 +660,7 @@ def main() -> None:
     parser.add_argument(
         "--tta-passes", type=int, default=None, help="Override TTA passes for every row"
     )
+    add_seed_argument(parser, default=get_settings().evaluation.seed)
     args = parser.parse_args()
     cfg = build_config(args)
 

@@ -32,6 +32,8 @@ from tcrp.evaluation.metrics import (
     wilson_ci,
     youden_threshold,
 )
+from tcrp.evaluation.provenance import result_source
+from tcrp.evaluation.seeding import add_seed_argument, seed_everything
 from tcrp.evaluation.stats import bootstrap_ci
 from tcrp.models import ModelFactory, TieredSystem
 from tcrp.uncertainty.conformal import ConformalPredictor
@@ -93,9 +95,10 @@ def main() -> None:
         "Youden-J threshold as an out-of-sample threshold recalibration.",
     )
     parser.add_argument("--limit", type=int, default=None, help="Evaluate only the first N images (smoke runs; never for reported numbers)")
-    args = parser.parse_args()
-
     settings = get_settings()
+    add_seed_argument(parser, default=settings.evaluation.seed)
+    args = parser.parse_args()
+    seed_everything(args.seed)
 
     mlflow_on = setup_mlflow_local()
     if mlflow_on:
@@ -334,6 +337,13 @@ def main() -> None:
                     "threshold_analysis": threshold_analysis,
                     "youden_threshold": own_youden,
                     "operating_points": operating_points,
+                    "source": result_source(
+                        "scripts/evaluate_chexpert.py",
+                        [chexpert_csv, tier1_path, tier2_path, cp_path, threshold_path],
+                        passes={"mc": settings.model.mc_dropout_passes, "tta": settings.model.tta_passes},
+                        limit=args.limit,
+                        seed=args.seed,
+                    ),
                 },
                 rf,
                 indent=2,

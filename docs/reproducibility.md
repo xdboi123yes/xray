@@ -29,6 +29,27 @@ and prints the extrapolated full-run hours before you commit a GPU to it.
 `make lint` and `make test` run the same checks locally. CI pins `ruff==0.4.5` through
 `requirements.txt`, so a local ruff of the same version agrees with CI.
 
+## Seeded Stage 2 inference
+
+MC Dropout masks and TTA views are random draws. Until December 2026 the Stage 2 evaluators drew
+them unseeded, so rerunning A13 moved its sensitivity by 0.005 and the Table 7 conformal
+statistics in their last decimal while escalation, T_cal and q̂ stayed identical. Every result in
+`outputs/` and `paper/` comes from those unseeded runs and stays pinned as is.
+
+From this point on, `scripts/evaluate_tiered.py` (A13), `scripts/evaluate_chexpert.py` (A14,
+A14b) and `scripts/evaluate_ablation.py` (A1–A12, A15) are seeded by
+`tcrp.evaluation.seeding.seed_everything`, which seeds python `random`, numpy and torch (CPU and
+CUDA) and pins cuDNN to deterministic kernels:
+
+- The seed is `evaluation.seed` in `config.yaml` (42); `--seed N` overrides it for one run.
+- `evaluate_tiered.py` and `evaluate_chexpert.py` seed once at startup. Images go through the
+  cascade one at a time in CSV order and Tier 1 is deterministic, so the sequence of Tier 2
+  draws, and with it every probability, repeats run to run.
+- `evaluate_ablation.py` reseeds at the start of every row, so a row's result does not depend on
+  which rows ran or were skipped before it under `--all`.
+- Each result's `source` record carries `"seed"`. A rerun repeats bit for bit on the same GPU and
+  software stack; another GPU type or library version may still differ in the last digits.
+
 ## Result sources
 
 Scripts write a `source` record with every result: a `"source"` key inside JSON results, or a `<name>.source.json` sidecar beside CSV tables and figures. The record names the script, its inputs (with each input's own source record), the routing, the passes, and whether probabilities are raw or temperature-scaled. The Stage 2 artifacts in `outputs/results/` predate these records and are SHA-256-pinned by `outputs/provenance/rerun_manifest.json`, so their sources are recorded here instead of being written into the files:
