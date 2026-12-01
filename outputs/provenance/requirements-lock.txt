@@ -437,7 +437,7 @@ opencv-python==5.0.0.93
 opencv-python-headless==5.0.0.93
 openpyxl==3.1.5
 opentelemetry-api==1.42.1
-opentelemetry-proto==1.45.2
+opentelemetry-proto==1.45.3
 opentelemetry-resourcedetector-gcp==1.14.0
 opentelemetry-sdk==1.42.1
 opentelemetry-semantic-conventions==0.63b1
@@ -657,7 +657,7 @@ tabulate==0.9.0
 tbb==2022.3.1
 tblib==3.2.2
 tcmlib==1.6.0
--e git+https://github.com/xdboi123yes/xray.git@563f7011803e2f34f52ab3a3dccedc40adae4c49#egg=tcrp
+-e git+https://github.com/xdboi123yes/xray.git@b3149346331b5a369df81681206bbb0c0db2ce77#egg=tcrp
 tenacity==9.1.4
 tensorboard==2.21.0
 tensorboard-data-server==0.7.2

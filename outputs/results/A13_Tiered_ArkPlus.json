@@ -1,19 +1,19 @@
 {
   "run_name": "A13_Tiered_ArkPlus",
+  "percent_tier2": 43.896907216494846,
+  "flagged_for_review_rate": 0.3185567010309278,
   "tier2_backbone": "ark_plus",
   "dynamic_threshold": true,
   "temperature_val_fitted": 1.6205259561538696,
-  "percent_tier2": 43.896907216494846,
-  "flagged_for_review_rate": 0.3183505154639175,
-  "avg_inference_time_ms": 2221.1585990713784,
+  "avg_inference_time_ms": 273.6608046600499,
   "conformal_q_hat": 0.8963778018951416,
-  "conformal_empirical_coverage": 0.9765147956787225,
-  "conformal_avg_set_size": 1.7252231094410522,
-  "conformal_singleton_rate": 0.2747768905589479,
-  "conformal_two_class_rate": 0.7252231094410522,
+  "conformal_empirical_coverage": 0.9751056834194457,
+  "conformal_avg_set_size": 1.7256928135274776,
+  "conformal_singleton_rate": 0.27430718647252234,
+  "conformal_two_class_rate": 0.7256928135274777,
   "conformal_empty_fallback_rate": 0.0,
-  "conformal_coverage_class0": 0.9755661501787842,
-  "conformal_coverage_class1": 0.9800443458980045,
+  "conformal_coverage_class0": 0.9743742550655542,
+  "conformal_coverage_class1": 0.9778270509977827,
   "predictions": "A13_Tiered_ArkPlus_predictions.csv",
   "source": {
     "script": "scripts/evaluate_tiered.py",
@@ -45,17 +45,31 @@
       "mc": 20,
       "tta": 10
     },
-    "probabilities": "Tier 1 raw softmax; Tier 2 temperature-scaled (T=1.621, fitted on val.csv)",
-    "limit": null
+    "probabilities": "Tier 1 raw softmax (fp32); Tier 2 temperature-scaled (T=1.621, fitted on val.csv); tier2_prob_raw is the same MC x TTA draws at T=1",
+    "avg_inference_time_ms": "batched wall clock per image incl. data loading, not a latency",
+    "batching": {
+      "batch_size": 16,
+      "micro_batch": 1024,
+      "amp": true
+    },
+    "limit": null,
+    "seed": 42
   },
   "metrics": {
-    "accuracy": 0.8680412371134021,
-    "auc_roc": 0.9260497631854823,
-    "sensitivity": 0.8496732026143791,
-    "specificity": 0.8723296032553408,
-    "f1": 0.7090909090909091,
-    "precision": 0.608424336973479,
-    "mcc": 0.6413728104923929,
-    "ece": 0.03687008783989345
+    "accuracy": 0.8674226804123711,
+    "auc_roc": 0.9263763943465937,
+    "sensitivity": 0.8518518518518519,
+    "specificity": 0.8710579857578841,
+    "f1": 0.7086542818305392,
+    "precision": 0.6066718386346005,
+    "mcc": 0.6410616314993828,
+    "ece": 0.036562439921713596,
+    "ece_class0": 0.10227071843860053,
+    "ece_class1": 0.10227071843860049,
+    "classwise_ece": 0.1022707184386005,
+    "brier": 0.10240602454826367,
+    "nll": 0.36165207298225693,
+    "calibration_slope": 0.6694902207680788,
+    "calibration_intercept": -1.316486085155984
   }
 }

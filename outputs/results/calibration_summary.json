@@ -2,269 +2,329 @@
   "before_temperature_scaling": {
     "n_bins": 15,
     "binning_scheme": "equal_width",
-    "ece": 0.06994289947830751,
-    "ece_class0": 0.09715557179484396,
-    "ece_class1": 0.09715557179484396,
-    "classwise_ece": 0.09715557179484396,
-    "brier": 0.109634929793272,
-    "nll": 0.39502463397325555,
-    "calibration_slope": 0.5917909248901445,
-    "calibration_intercept": -1.3138287007594303,
+    "ece": 0.06138882252804234,
+    "ece_class0": 0.0931500764865527,
+    "ece_class1": 0.0931500764865527,
+    "classwise_ece": 0.0931500764865527,
+    "brier": 0.10515058278444522,
+    "nll": 0.38302571491359577,
+    "calibration_slope": 0.5946435056032411,
+    "calibration_intercept": -1.336575239151638,
     "bins": [
       {
         "bin_index": 0,
         "bin_lower": 0.0,
         "bin_upper": 0.06666666666666667,
-        "count": 2575,
-        "mean_prob": 0.016591575096829778,
-        "empirical_pos_rate": 0.019805825242718445
+        "count": 2785,
+        "mean_prob": 0.015746305077949895,
+        "empirical_pos_rate": 0.01651705565529623
       },
       {
         "bin_index": 1,
         "bin_lower": 0.06666666666666667,
         "bin_upper": 0.13333333333333333,
-        "count": 503,
-        "mean_prob": 0.09658942667852573,
-        "empirical_pos_rate": 0.06560636182902585
+        "count": 269,
+        "mean_prob": 0.09746979550912034,
+        "empirical_pos_rate": 0.06319702602230483
       },
       {
         "bin_index": 2,
         "bin_lower": 0.13333333333333333,
         "bin_upper": 0.2,
-        "count": 253,
-        "mean_prob": 0.16383531677864285,
-        "empirical_pos_rate": 0.05928853754940711
+        "count": 155,
+        "mean_prob": 0.16403541574555058,
+        "empirical_pos_rate": 0.09032258064516129
       },
       {
         "bin_index": 3,
         "bin_lower": 0.2,
         "bin_upper": 0.26666666666666666,
-        "count": 171,
-        "mean_prob": 0.22652161016798855,
-        "empirical_pos_rate": 0.11695906432748537
+        "count": 116,
+        "mean_prob": 0.23038759878997145,
+        "empirical_pos_rate": 0.12931034482758622
       },
       {
         "bin_index": 4,
         "bin_lower": 0.26666666666666666,
         "bin_upper": 0.3333333333333333,
-        "count": 23,
-        "mean_prob": 0.2938742650591809,
-        "empirical_pos_rate": 0.2608695652173913
+        "count": 83,
+        "mean_prob": 0.29635546760386733,
+        "empirical_pos_rate": 0.12048192771084337
       },
       {
         "bin_index": 5,
         "bin_lower": 0.3333333333333333,
         "bin_upper": 0.4,
-        "count": 16,
-        "mean_prob": 0.3622653763741255,
-        "empirical_pos_rate": 0.25
+        "count": 75,
+        "mean_prob": 0.36195610324541727,
+        "empirical_pos_rate": 0.22666666666666666
       },
       {
         "bin_index": 6,
         "bin_lower": 0.4,
         "bin_upper": 0.4666666666666667,
-        "count": 14,
-        "mean_prob": 0.4316537507942745,
-        "empirical_pos_rate": 0.2857142857142857
+        "count": 54,
+        "mean_prob": 0.4338708056343926,
+        "empirical_pos_rate": 0.2222222222222222
       },
       {
         "bin_index": 7,
         "bin_lower": 0.4666666666666667,
         "bin_upper": 0.5333333333333333,
-        "count": 15,
-        "mean_prob": 0.5012559076150258,
-        "empirical_pos_rate": 0.26666666666666666
+        "count": 58,
+        "mean_prob": 0.4985909205058525,
+        "empirical_pos_rate": 0.1896551724137931
       },
       {
         "bin_index": 8,
         "bin_lower": 0.5333333333333333,
         "bin_upper": 0.6,
-        "count": 19,
-        "mean_prob": 0.5655367437161898,
-        "empirical_pos_rate": 0.10526315789473684
+        "count": 54,
+        "mean_prob": 0.5676630073123508,
+        "empirical_pos_rate": 0.24074074074074073
       },
       {
         "bin_index": 9,
         "bin_lower": 0.6,
         "bin_upper": 0.6666666666666666,
-        "count": 13,
-        "mean_prob": 0.6394419211607713,
-        "empirical_pos_rate": 0.38461538461538464
+        "count": 48,
+        "mean_prob": 0.6278910549978415,
+        "empirical_pos_rate": 0.3541666666666667
       },
       {
         "bin_index": 10,
         "bin_lower": 0.6666666666666666,
         "bin_upper": 0.7333333333333333,
-        "count": 13,
-        "mean_prob": 0.7037786841392517,
-        "empirical_pos_rate": 0.15384615384615385
+        "count": 65,
+        "mean_prob": 0.6941373384915865,
+        "empirical_pos_rate": 0.24615384615384617
       },
       {
         "bin_index": 11,
         "bin_lower": 0.7333333333333333,
         "bin_upper": 0.8,
-        "count": 89,
-        "mean_prob": 0.7731224881129318,
-        "empirical_pos_rate": 0.34831460674157305
+        "count": 62,
+        "mean_prob": 0.7665433220324978,
+        "empirical_pos_rate": 0.43548387096774194
       },
       {
         "bin_index": 12,
         "bin_lower": 0.8,
         "bin_upper": 0.8666666666666667,
-        "count": 151,
-        "mean_prob": 0.8345528272603522,
-        "empirical_pos_rate": 0.4105960264900662
+        "count": 69,
+        "mean_prob": 0.838409505892491,
+        "empirical_pos_rate": 0.42028985507246375
       },
       {
         "bin_index": 13,
         "bin_lower": 0.8666666666666667,
         "bin_upper": 0.9333333333333333,
-        "count": 247,
-        "mean_prob": 0.9022020231856991,
-        "empirical_pos_rate": 0.5344129554655871
+        "count": 96,
+        "mean_prob": 0.9041689168661833,
+        "empirical_pos_rate": 0.5416666666666666
       },
       {
         "bin_index": 14,
         "bin_lower": 0.9333333333333333,
         "bin_upper": 1.0,
-        "count": 748,
-        "mean_prob": 0.9748183524704235,
-        "empirical_pos_rate": 0.7312834224598931
+        "count": 861,
+        "mean_prob": 0.9768668273323228,
+        "empirical_pos_rate": 0.7224157955865272
       }
     ]
   },
   "after_temperature_scaling": {
     "n_bins": 15,
     "binning_scheme": "equal_width",
-    "ece": 0.015645122651214524,
-    "ece_class0": 0.12582802297984025,
-    "ece_class1": 0.12582802297984028,
-    "classwise_ece": 0.12582802297984025,
-    "brier": 0.10429630045297097,
-    "nll": 0.34578435541224245,
-    "calibration_slope": 1.0652236648022597,
-    "calibration_intercept": -1.3138287007594303,
+    "ece": 0.036562439921713596,
+    "ece_class0": 0.10227071843860053,
+    "ece_class1": 0.10227071843860049,
+    "classwise_ece": 0.1022707184386005,
+    "brier": 0.10240602454826367,
+    "nll": 0.36165207298225693,
+    "calibration_slope": 0.6694902207680792,
+    "calibration_intercept": -1.3164860851559854,
     "bins": [
       {
         "bin_index": 0,
         "bin_lower": 0.0,
         "bin_upper": 0.06666666666666667,
-        "count": 1245,
-        "mean_prob": 0.03605324385817414,
-        "empirical_pos_rate": 0.008835341365461847
+        "count": 2335,
+        "mean_prob": 0.015102897371673432,
+        "empirical_pos_rate": 0.01113490364025696
       },
       {
         "bin_index": 1,
         "bin_lower": 0.06666666666666667,
         "bin_upper": 0.13333333333333333,
-        "count": 848,
-        "mean_prob": 0.09644008854887713,
-        "empirical_pos_rate": 0.027122641509433963
+        "count": 386,
+        "mean_prob": 0.09788987075263354,
+        "empirical_pos_rate": 0.03367875647668394
       },
       {
         "bin_index": 2,
         "bin_lower": 0.13333333333333333,
         "bin_upper": 0.2,
-        "count": 579,
-        "mean_prob": 0.16549752107694032,
-        "empirical_pos_rate": 0.039723661485319514
+        "count": 274,
+        "mean_prob": 0.1668335194461537,
+        "empirical_pos_rate": 0.06569343065693431
       },
       {
         "bin_index": 3,
         "bin_lower": 0.2,
         "bin_upper": 0.26666666666666666,
-        "count": 443,
-        "mean_prob": 0.23265085187270226,
-        "empirical_pos_rate": 0.060948081264108354
+        "count": 201,
+        "mean_prob": 0.2318181878150399,
+        "empirical_pos_rate": 0.0945273631840796
       },
       {
         "bin_index": 4,
         "bin_lower": 0.26666666666666666,
         "bin_upper": 0.3333333333333333,
-        "count": 295,
-        "mean_prob": 0.3005203979522602,
-        "empirical_pos_rate": 0.07457627118644068
+        "count": 146,
+        "mean_prob": 0.29956636608463444,
+        "empirical_pos_rate": 0.1232876712328767
       },
       {
         "bin_index": 5,
         "bin_lower": 0.3333333333333333,
         "bin_upper": 0.4,
-        "count": 114,
-        "mean_prob": 0.3510015973471774,
-        "empirical_pos_rate": 0.15789473684210525
+        "count": 106,
+        "mean_prob": 0.3678643281729716,
+        "empirical_pos_rate": 0.16981132075471697
       },
       {
         "bin_index": 6,
         "bin_lower": 0.4,
         "bin_upper": 0.4666666666666667,
-        "count": 26,
-        "mean_prob": 0.4330729011420133,
-        "empirical_pos_rate": 0.2692307692307692
+        "count": 74,
+        "mean_prob": 0.4308612624535689,
+        "empirical_pos_rate": 0.20270270270270271
       },
       {
         "bin_index": 7,
         "bin_lower": 0.4666666666666667,
         "bin_upper": 0.5333333333333333,
-        "count": 26,
-        "mean_prob": 0.5011966001909866,
-        "empirical_pos_rate": 0.2692307692307692
+        "count": 76,
+        "mean_prob": 0.4959229034812827,
+        "empirical_pos_rate": 0.21052631578947367
       },
       {
         "bin_index": 8,
         "bin_lower": 0.5333333333333333,
         "bin_upper": 0.6,
-        "count": 27,
-        "mean_prob": 0.5615210227317453,
-        "empirical_pos_rate": 0.2222222222222222
+        "count": 83,
+        "mean_prob": 0.5681024710816073,
+        "empirical_pos_rate": 0.26506024096385544
       },
       {
         "bin_index": 9,
         "bin_lower": 0.6,
         "bin_upper": 0.6666666666666666,
-        "count": 63,
-        "mean_prob": 0.6496297987650572,
-        "empirical_pos_rate": 0.30158730158730157
+        "count": 72,
+        "mean_prob": 0.636898805697759,
+        "empirical_pos_rate": 0.3055555555555556
       },
       {
         "bin_index": 10,
         "bin_lower": 0.6666666666666666,
         "bin_upper": 0.7333333333333333,
-        "count": 179,
-        "mean_prob": 0.7019514470291256,
-        "empirical_pos_rate": 0.3854748603351955
+        "count": 73,
+        "mean_prob": 0.7046338115652947,
+        "empirical_pos_rate": 0.3972602739726027
       },
       {
         "bin_index": 11,
         "bin_lower": 0.7333333333333333,
         "bin_upper": 0.8,
-        "count": 213,
-        "mean_prob": 0.7674446139894944,
-        "empirical_pos_rate": 0.5258215962441315
+        "count": 84,
+        "mean_prob": 0.7704113565740132,
+        "empirical_pos_rate": 0.40476190476190477
       },
       {
         "bin_index": 12,
         "bin_lower": 0.8,
         "bin_upper": 0.8666666666666667,
-        "count": 296,
-        "mean_prob": 0.8346736427443078,
-        "empirical_pos_rate": 0.652027027027027
+        "count": 117,
+        "mean_prob": 0.8378499038199074,
+        "empirical_pos_rate": 0.5128205128205128
       },
       {
         "bin_index": 13,
         "bin_lower": 0.8666666666666667,
         "bin_upper": 0.9333333333333333,
-        "count": 309,
-        "mean_prob": 0.903454408775029,
-        "empirical_pos_rate": 0.7119741100323624
+        "count": 224,
+        "mean_prob": 0.9024460065577712,
+        "empirical_pos_rate": 0.6696428571428571
       },
       {
         "bin_index": 14,
         "bin_lower": 0.9333333333333333,
         "bin_upper": 1.0,
-        "count": 187,
-        "mean_prob": 0.9535762665792058,
-        "empirical_pos_rate": 0.8609625668449198
+        "count": 599,
+        "mean_prob": 0.9799863456286652,
+        "empirical_pos_rate": 0.7646076794657763
       }
     ]
+  },
+  "source": {
+    "script": "scripts/revision_experiments.py",
+    "inputs": [
+      {
+        "path": "outputs/results/a13_single_pass/A13_analysis_inputs.csv",
+        "source": {
+          "script": "scripts/recompute_a13_single_pass.py",
+          "inputs": [
+            {
+              "path": "/Users/alperen/.gemini/antigravity/brain/717f82e7-b257-4710-b5f1-7b50d0d19c1c/scratch/t14_out/outputs/results/A13_Tiered_ArkPlus_predictions.csv",
+              "source": {
+                "script": "scripts/evaluate_tiered.py",
+                "inputs": [
+                  {
+                    "path": "data/processed/test.csv",
+                    "source": null
+                  },
+                  {
+                    "path": "outputs/models/best_tier1_mobilenet.pth",
+                    "source": null
+                  },
+                  {
+                    "path": "outputs/models/best_tier2_ark_plus.pth",
+                    "source": null
+                  },
+                  {
+                    "path": "outputs/models/tier1_mobilenet_threshold.json",
+                    "source": null
+                  }
+                ],
+                "routing": {
+                  "mode": "dynamic",
+                  "tau0": 0.5481541752815247,
+                  "window": 50,
+                  "delta": 0.05
+                },
+                "passes": {
+                  "mc": 20,
+                  "tta": 10
+                },
+                "probabilities": "Tier 1 raw softmax (fp32); Tier 2 temperature-scaled (T=1.621, fitted on val.csv); tier2_prob_raw is the same MC x TTA draws at T=1",
+                "avg_inference_time_ms": "batched wall clock per image incl. data loading, not a latency",
+                "batching": {
+                  "batch_size": 16,
+                  "micro_batch": 1024,
+                  "amp": true
+                },
+                "limit": null,
+                "seed": 42
+              }
+            }
+          ],
+          "prob_uncal": "Tier 1 raw on kept cases, Tier 2 raw (T = 1, same MC x TTA draws) on escalated",
+          "prob_cal": "A13 tiered_prob: Tier 1 raw on kept cases, Tier 2 temperature-scaled on escalated"
+        }
+      }
+    ],
+    "before_column": "prob_uncal",
+    "after_column": "prob_cal"
   }
 }
