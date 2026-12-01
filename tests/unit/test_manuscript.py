@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from tcrp.evaluation.provenance import SOURCE_SIDECAR_SUFFIX
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RESULTS = REPO_ROOT / "outputs" / "results"
@@ -695,7 +694,7 @@ def test_response_letter_is_submission_ready() -> None:
 
 def _run_file(ablation_id: str) -> Path:
     files = [
-        p for p in RESULTS.glob(f"{ablation_id}_*.json") if not p.name.endswith(SOURCE_SIDECAR_SUFFIX)
+        p for p in RESULTS.glob(f"{ablation_id}_*.json") if not p.name.endswith(".source.json")  # source sidecars, not results
     ]
     assert len(files) == 1, (ablation_id, files)
     return files[0]
