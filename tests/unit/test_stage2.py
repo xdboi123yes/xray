@@ -301,3 +301,10 @@ def test_smoke_refuses_a_step_selection(tmp_path, monkeypatch):
 
     with pytest.raises(SystemExit, match="--smoke rehearses the whole plan"):
         run_stage2.main()
+
+
+def test_a13_step_declares_its_per_image_probabilities_and_their_source():
+    plan = build_stage2_plan(python="python")
+    a13 = plan[_names(plan).index("eval_A13")]
+    assert "outputs/results/A13_Tiered_ArkPlus_predictions.csv" in a13.outputs
+    assert "outputs/results/A13_Tiered_ArkPlus_predictions.csv.source.json" in a13.outputs

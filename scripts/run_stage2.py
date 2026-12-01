@@ -170,7 +170,12 @@ def build_stage2_plan(
             (*py, "scripts/evaluate_tiered.py", "--run-name", "A13_Tiered_ArkPlus",
              "--tier2-backbone", "ark_plus", "--dynamic-threshold", "true"),
             inputs=(TEST_CSV, T1, ARK, THRESHOLD, *calibrated),
-            outputs=("outputs/results/A13_Tiered_ArkPlus.json", Q_HAT_ARK),
+            outputs=(
+                "outputs/results/A13_Tiered_ArkPlus.json",
+                "outputs/results/A13_Tiered_ArkPlus_predictions.csv",
+                "outputs/results/A13_Tiered_ArkPlus_predictions.csv.source.json",
+                Q_HAT_ARK,
+            ),
         ),
         Step(
             "prepare_chexpert",
