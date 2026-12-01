@@ -338,7 +338,12 @@ def main() -> None:
         if not (math.isfinite(float(fitted_temp)) and float(fitted_temp) > 0.05):
             raise SystemExit(f"Validation-Split temperature fit diverged (T={fitted_temp}).")
         temperature = float(fitted_temp)
-        print(f"Fitted Validation-Split temperature (T_cal={temperature:.4f})")
+        os.makedirs(os.path.dirname(temp_path), exist_ok=True)
+        torch.save(
+            {"temperature": temperature, "backbone": args.tier2_backbone, "temperature_split": "val"},
+            temp_path,
+        )
+        print(f"Fitted and saved Validation-Split temperature (T_cal={temperature:.4f}) to {temp_path}")
 
     # Conformal Predictor calibrated strictly on disjoint Calibration Split with temperature scaling.
     # Scope per backbone so ark_plus runs never overwrite EfficientNet's outputs/results/q_hat.pt.

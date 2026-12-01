@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import torch
-from tcrp.evaluation.provenance import read_source_sidecar
+from tcrp.evaluation.provenance import check_result_files, read_source_sidecar
 from tcrp.uncertainty.conformal import ConformalPredictor
 
 import scripts.evaluate_ablation as ea
@@ -74,6 +74,7 @@ def test_smoke_result_records_15_bin_ece_and_its_per_image_probabilities(tmp_pat
     assert frame["escalated"].tolist() == [False, False, True, True]
     assert frame["tiered_prob"].tolist() == pytest.approx([0.95, 0.05, 0.85, 0.70])
     assert read_source_sidecar(predictions_path) == source
+    assert check_result_files([json_path, predictions_path]) == []
 
 
 class _TinyNet(torch.nn.Module):
@@ -113,7 +114,9 @@ def test_smoke_run_writes_every_column_the_single_pass_analyses_need(tmp_path: P
     json_path = write_results(tmp_path, "A13_smoke", records=records, summary={},
                               source={"script": "scripts/evaluate_tiered.py"})
 
-    frame = pd.read_csv(tmp_path / json.loads(json_path.read_text())["predictions"])
+    predictions_path = tmp_path / json.loads(json_path.read_text())["predictions"]
+    assert check_result_files([json_path, predictions_path]) == []
+    frame = pd.read_csv(predictions_path)
     assert frame.columns.tolist() == PER_IMAGE_COLUMNS
     assert len(frame) == 12
     escalated, kept = frame[frame["escalated"]], frame[~frame["escalated"]]
