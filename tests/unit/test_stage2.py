@@ -249,3 +249,55 @@ def test_forgetting_rerun_steps_keeps_every_other_completed_step(tmp_path: Path)
     assert pending_steps(rerun, root=tmp_path, state=state) == rerun
     assert pending_steps(plan, root=tmp_path, state=state)[0].name == "eval_A14"
     assert "eval_A13" in state["completed"] and "benchmark_latency" in state["completed"]
+
+
+def test_stop_after_ends_a_rerun_at_the_named_step_so_its_dependents_stay_pinned():
+    from scripts.pipeline import select_steps
+
+    plan = build_stage2_plan(python="python")
+
+    assert "eval_A14" in _names(select_steps(plan, rerun=["eval_A13"], stop_after=None))
+    assert _names(select_steps(plan, rerun=["eval_A13"], stop_after="eval_A13")) == ["eval_A13"]
+
+
+def test_stop_after_rejects_a_step_outside_the_selection():
+    from scripts.pipeline import select_steps
+
+    plan = build_stage2_plan(python="python")
+    with pytest.raises(ValueError, match="eval_A1"):
+        select_steps(plan, rerun=["eval_A13"], stop_after="eval_A1")
+
+
+def test_rerunning_figures_also_reruns_the_provenance_gate():
+    from scripts.pipeline import select_steps
+
+    plan = build_stage2_plan(python="python")
+    assert _names(select_steps(plan, rerun=["figures"], stop_after=None)) == ["figures", "provenance_gate"]
+
+
+def test_dry_run_lists_the_rerun_and_leaves_the_state_untouched(tmp_path, monkeypatch, capsys):
+    from scripts import run_stage2
+
+    state = tmp_path / run_stage2.STATE_PATH
+    state.parent.mkdir(parents=True)
+    state.write_text(json.dumps({"protocol": "x", "completed": {"eval_A14": {"seconds": 1.0}}}))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["run_stage2", "--dry-run", "--rerun", "eval_A13"])
+
+    with pytest.raises(SystemExit) as exit_info:
+        run_stage2.main()
+
+    assert exit_info.value.code == 0
+    out = capsys.readouterr().out
+    assert "eval_A13" in out and "eval_A14" in out and "provenance_gate" in out
+    assert json.loads(state.read_text())["completed"] == {"eval_A14": {"seconds": 1.0}}
+
+
+def test_smoke_refuses_a_step_selection(tmp_path, monkeypatch):
+    from scripts import run_stage2
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["run_stage2", "--smoke", "8", "--stop-after", "eval_A13"])
+
+    with pytest.raises(SystemExit, match="--smoke rehearses the whole plan"):
+        run_stage2.main()

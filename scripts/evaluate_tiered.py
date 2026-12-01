@@ -3,10 +3,11 @@ import json
 import math
 import os
 import sys
+from typing import Any
 
 import mlflow
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 from tqdm import tqdm
 
 # Add src/ to path
@@ -55,7 +56,7 @@ def str2bool(v: str) -> bool:
     else:
         raise argparse.ArgumentTypeError('Boolean value expected.')
 
-def load_model_weights(model, weights_path, device):
+def load_model_weights(model: torch.nn.Module, weights_path: str, device: torch.device) -> None:
     """Load weights into a model, unwrapping a training checkpoint if needed.
 
     Training saves checkpoints as {'epoch', 'best_metric', 'model_state_dict', ...},
@@ -256,7 +257,7 @@ def main() -> None:
             mlflow.end_run()
         return
         
-    test_dataset = NIHChestXrayDataset(
+    test_dataset: NIHChestXrayDataset | Subset[Any] = NIHChestXrayDataset(
         csv_file=test_csv,
         transform=ClassicalAugmentation(image_size=image_size, is_training=False).pipeline
     )
