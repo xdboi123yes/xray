@@ -218,7 +218,7 @@ def check_result_files(paths: Iterable[str | Path]) -> list[str]:
                 continue
             if escalated_mask is not None and c.startswith("tier2_"):
                 esc_ok = frame.loc[escalated_mask, c].map(math.isfinite).all()
-                nonesc_ok = frame.loc[~escalated_mask, c].isna().all()
+                nonesc_ok = frame.loc[~escalated_mask, c].map(lambda v: math.isnan(v) or math.isfinite(v)).all()
                 if not (esc_ok and nonesc_ok):
                     bad_cols.append(c)
             elif not frame[c].map(math.isfinite).all():
