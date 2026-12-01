@@ -65,10 +65,12 @@ def read_result_metrics(spec: AblationSpec) -> tuple[float | None, float | None,
 def compile_ablations() -> int:
     """Compile ablation.json from the per-row evaluation markers.
 
-    Returns the number of rows backed by a genuine evaluation JSON.
+    Returns the number of rows backed by a genuine evaluation JSON. Raises ValueError, before
+    writing anything, when an evaluated NIH row has no ECE: Table 4 prints ECE for every NIH row.
     """
     results: list[dict[str, Any]] = []
     real_rows = 0
+    missing_ece: list[str] = []
 
     log.info("ablation_compile_start", run_count=len(ABLATION_SPECS))
 
@@ -78,6 +80,8 @@ def compile_ablations() -> int:
             provenance = "evaluation_json"
             metrics = {"auc_roc": auc_roc, "accuracy": accuracy, "ece": ece}
             real_rows += 1
+            if ece is None and spec.dataset == "nih":
+                missing_ece.append(spec.ablation_id)
             log.info("ablation_row_real", ab_id=spec.ablation_id, auc=auc_roc)
         else:
             provenance = "preliminary_placeholder"
@@ -99,6 +103,11 @@ def compile_ablations() -> int:
             }
         )
 
+    if missing_ece:
+        raise ValueError(
+            f"NIH rows evaluated without an ECE: {missing_ece}; their evaluator must record "
+            "metrics['ece'] (15-bin, tcrp.evaluation.metrics.expected_calibration_error)"
+        )
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(json.dumps(results, indent=2) + "\n")
 

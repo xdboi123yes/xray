@@ -31,6 +31,12 @@ def test_smoke_result_records_15_bin_ece_and_its_per_image_probabilities(tmp_pat
     # {0.95, 0.95} all correct -> 0.5 * 0.05; {0.85} correct -> 0.25 * 0.15; {0.70} wrong -> 0.25 * 0.70.
     assert payload["metrics"]["ece"] == pytest.approx(0.2375)
     assert payload["metrics"]["accuracy"] == pytest.approx(0.75)
+    # Brier on the same example: (0.05^2 + 0.05^2 + 0.15^2 + 0.70^2) / 4.
+    assert payload["metrics"]["brier"] == pytest.approx(0.129375)
+    # The same calibration set as the evaluate_ablation.py rows of Table 4.
+    for key in ("nll", "ece_class0", "ece_class1", "classwise_ece", "calibration_slope",
+                "calibration_intercept"):
+        assert key in payload["metrics"], key
     assert payload["percent_tier2"] == 50.0
     assert payload["source"] == source
 

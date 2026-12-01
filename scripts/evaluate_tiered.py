@@ -19,7 +19,14 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 from tcrp.config import get_settings
 from tcrp.data.augmentation import ClassicalAugmentation
 from tcrp.data.datasets import NIHChestXrayDataset, smoke_subset
-from tcrp.evaluation.metrics import compute_all_metrics, expected_calibration_error
+from tcrp.evaluation.metrics import (
+    brier_score,
+    calibration_slope_intercept,
+    classwise_ece,
+    compute_all_metrics,
+    expected_calibration_error,
+    negative_log_likelihood,
+)
 from tcrp.evaluation.provenance import result_source, write_source_sidecar
 from tcrp.models import ModelFactory, TieredSystem
 from tcrp.uncertainty.calibration import calibrate_temperature
@@ -84,7 +91,7 @@ def write_results(
     source: dict[str, Any],
     ece_bins: int = 15,
 ) -> Path:
-    """Write ``<run_name>.json`` (metrics incl. ECE) and the per-image probabilities behind it.
+    """Write ``<run_name>.json`` (metrics incl. the Table 4 calibration set) and the per-image probabilities.
 
     The probabilities go to ``<run_name>_predictions.csv`` with a ``.source.json`` sidecar, so the
     pooled ECE can be recomputed or re-binned without rerunning the cascade.
@@ -93,6 +100,12 @@ def write_results(
     out_dir.mkdir(parents=True, exist_ok=True)
     metrics = compute_all_metrics(y_true, y_probs, threshold=0.5)
     metrics["ece"] = expected_calibration_error(y_true, y_probs, n_bins=ece_bins)
+    metrics.update(classwise_ece(y_true, y_probs, n_bins=ece_bins))
+    metrics["brier"] = brier_score(y_true, y_probs)
+    metrics["nll"] = negative_log_likelihood(y_true, y_probs)
+    metrics["calibration_slope"], metrics["calibration_intercept"] = calibration_slope_intercept(
+        y_true, y_probs
+    )
 
     predictions_path = out_dir / f"{run_name}_predictions.csv"
     pd.DataFrame(

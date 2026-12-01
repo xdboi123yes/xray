@@ -825,3 +825,29 @@ def test_every_cited_key_has_exactly_one_audit_record() -> None:
     rows = re.findall(r"^\| `([^`]+)` \|", AUDIT.read_text(encoding="utf-8"), re.M)
     assert len(rows) == len(set(rows))
     assert (sorted(cited - set(rows)), sorted(set(rows) - cited)) == ([], [])
+
+
+def test_prose_quotes_the_a13_run_that_table_4_and_table_7_print():
+    """Every sentence that quotes A13 uses the same run as its Table 4 and Table 7 rows."""
+    run = _json("A13_Tiered_ArkPlus.json")
+    sens = f3(run["metrics"]["sensitivity"])
+    coverage = run["conformal_empirical_coverage"]
+    tex = " ".join(_tex().split())
+    for phrase in (
+        f"95.0--{pct(coverage)} empirical coverage",  # abstract
+        f"(0.727 versus {sens})",  # Section 5.1
+        f"sensitivity to {sens} while",  # discussion
+        f"(0.950--{f3(coverage)})",  # Section 5.4
+        f"A13 for {pct(run['conformal_singleton_rate'])}",
+        f"(20.6--{pct(run['flagged_for_review_rate'])} of all test radiographs)",
+        f"46.8--{pct(run['conformal_two_class_rate'])} of cases",  # limitations
+    ):
+        assert phrase in tex, phrase
+    letter = RESPONSE.read_text(encoding="utf-8")
+    for phrase in (
+        f"{f3(coverage)} (A13)",
+        f"{100 * run['conformal_singleton_rate']:.1f}%, and 53.2%",
+        f"{100 * run['flagged_for_review_rate']:.1f}% (A13)",
+        f"(now {sens} and {f3(run['metrics']['specificity'])})",
+    ):
+        assert phrase in letter, phrase
