@@ -17,9 +17,13 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+# The Stage 2 runner calls this file by path, which puts scripts/ (not the repo root) on sys.path.
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 os.environ["MPLCONFIGDIR"] = str(REPO_ROOT / ".matplotlib_cache")
 
 import matplotlib
