@@ -33,7 +33,7 @@ lint:              ## Ruff, mypy, import boundaries, English-only comments
 	$(PYTHON) -m ruff check src/tcrp/ tests/ scripts/
 	$(PYTHON) -m mypy --explicit-package-bases src/tcrp/ scripts/preprocess.py scripts/generate_synthetics.py \
 	  scripts/train.py scripts/pipeline.py scripts/run_stage1.py scripts/release_assets.py \
-	  scripts/run_stage2.py scripts/evaluate_tiered.py scripts/evaluate_chexpert.py scripts/build_figures.py
+	  scripts/run_stage2.py scripts/evaluate_tiered.py scripts/recompute_a13_single_pass.py scripts/evaluate_chexpert.py scripts/build_figures.py
 	$(BIN)lint-imports
 	$(PYTHON) -m scripts.check_comment_language
 

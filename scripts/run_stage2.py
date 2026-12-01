@@ -168,7 +168,9 @@ def build_stage2_plan(
         Step(
             "eval_A13",
             (*py, "scripts/evaluate_tiered.py", "--run-name", "A13_Tiered_ArkPlus",
-             "--tier2-backbone", "ark_plus", "--dynamic-threshold", "true"),
+             "--tier2-backbone", "ark_plus", "--dynamic-threshold", "true",
+             "--batch-size", str(batch_size), "--micro-batch", str(micro_batch),
+             "--num-workers", str(num_workers), "--amp"),
             inputs=(TEST_CSV, T1, ARK, THRESHOLD, *calibrated),
             outputs=(
                 "outputs/results/A13_Tiered_ArkPlus.json",

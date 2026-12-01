@@ -2,8 +2,8 @@
 
 MC Dropout masks and the torchvision TTA views (``RandomHorizontalFlip``, ``RandomAffine``)
 both draw from torch's global generators, so one :func:`torch.manual_seed` per evaluation
-fixes them. The cascade evaluates images one at a time in a fixed CSV order and Tier 1 is
-deterministic, so the sequence of Tier 2 draws is fixed too: no per-image generator is needed.
+fixes them. Tier 1 is deterministic and the evaluators batch images in a fixed CSV order, so the
+sequence of Tier 2 draws is fixed too: no per-image generator is needed.
 """
 
 from __future__ import annotations

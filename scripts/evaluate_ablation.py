@@ -210,31 +210,56 @@ def predict_probs_uncertain_decomposed(
       tta_var       = Var_k[E_t(p | a_k)]   (between-view TTA sensitivity)
       total_var     = epistemic_var + tta_var
     """
+    return predict_probs_uncertain_decomposed_at(
+        model, images, mc_passes, tta_passes, cfg, device, temperatures=(temperature,)
+    )[0]
+
+
+def predict_probs_uncertain_decomposed_at(
+    model: torch.nn.Module,
+    images: torch.Tensor,
+    mc_passes: int,
+    tta_passes: int,
+    cfg: EvalConfig,
+    device: torch.device,
+    temperatures: tuple[float, ...],
+) -> list[tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]]:
+    """The decomposition of :func:`predict_probs_uncertain_decomposed` at several temperatures.
+
+    Every temperature scales the same MC Dropout masks and TTA views, so the raw (T = 1) and
+    temperature-scaled probabilities of one image come from one set of forwards.
+    """
     batch = images.shape[0]
     if mc_passes > 1:
         _enable_mc_dropout(model)
     reps_per_forward = max(1, cfg.micro_batch // batch)
-    temp = max(temperature, 1e-6)
+    temps = [max(t, 1e-6) for t in temperatures]
 
     views = [images] + [_TTA_TRANSFORM(images) for _ in range(max(0, tta_passes - 1))]
-    per_view_tensors: list[torch.Tensor] = []
+    per_view_tensors: list[list[torch.Tensor]] = [[] for _ in temps]
     with torch.no_grad():
         for view in views:
             view_dev = view.to(device)
-            view_chunks: list[torch.Tensor] = []
+            view_chunks: list[list[torch.Tensor]] = [[] for _ in temps]
             done = 0
             while done < mc_passes:
                 k = min(reps_per_forward, mc_passes - done)
                 chunk = view_dev.repeat(k, 1, 1, 1)
                 logits = _forward_logits(model, chunk, cfg, device)
-                probs = torch.softmax(logits / temp, dim=1).reshape(k, batch, 2).cpu()
-                view_chunks.append(probs)
+                for chunks, temp in zip(view_chunks, temps, strict=True):
+                    chunks.append(torch.softmax(logits / temp, dim=1).reshape(k, batch, 2).cpu())
                 done += k
-            per_view_tensors.append(torch.cat(view_chunks, dim=0))  # [T, B, 2]
+            for per_view, chunks in zip(per_view_tensors, view_chunks, strict=True):
+                per_view.append(torch.cat(chunks, dim=0))  # [T, B, 2]
     model.eval()
+    # Each stack: [K, T, B, 2]
+    return [_decompose(torch.stack(per_view, dim=0)) for per_view in per_view_tensors]
 
-    # Shape: [K, T, B, 2]
-    stacked = torch.stack(per_view_tensors, dim=0)
+
+def _decompose(
+    stacked: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Law-of-Total-Variance summary of probabilities stacked as [K views, T passes, B, 2]."""
     view_means = stacked.mean(dim=1)  # [K, B, 2]
     view_vars = stacked.var(dim=1, unbiased=False)  # [K, B, 2]
 
@@ -372,7 +397,7 @@ def calibrate_conformal(
     return cp
 
 
-def _routing_decisions(
+def routing_decisions(
     tier1_confidences: list[float], static_threshold: float, window: int, delta: float
 ) -> list[bool]:
     """Replicate TieredSystem's (optionally dynamic) routing as a cheap CPU walk.
@@ -460,7 +485,7 @@ def evaluate_tiered(
 
     total = len(y_true)
     delta = settings.model.threshold_delta if spec.dynamic else 0.0
-    escalated = _routing_decisions(
+    escalated = routing_decisions(
         t1_conf, static_threshold, settings.model.threshold_window_size, delta
     )
     escalated_idx = [i for i, esc in enumerate(escalated) if esc]

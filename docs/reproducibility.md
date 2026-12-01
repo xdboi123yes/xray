@@ -42,9 +42,11 @@ A14b) and `scripts/evaluate_ablation.py` (A1–A12, A15) are seeded by
 CUDA) and pins cuDNN to deterministic kernels:
 
 - The seed is `evaluation.seed` in `config.yaml` (42); `--seed N` overrides it for one run.
-- `evaluate_tiered.py` and `evaluate_chexpert.py` seed once at startup. Images go through the
-  cascade one at a time in CSV order and Tier 1 is deterministic, so the sequence of Tier 2
-  draws, and with it every probability, repeats run to run.
+- `evaluate_tiered.py` and `evaluate_chexpert.py` seed once at startup. Tier 1 is deterministic
+  and images keep their CSV order (`evaluate_tiered.py` batches them, `evaluate_chexpert.py` goes
+  one at a time), so the sequence of Tier 2 draws, and with it every probability, repeats run to
+  run on the same batch and micro-batch sizes (both change the order of the MC Dropout and TTA
+  draws, so the seed check must use the sizes of the run it vouches for).
 - `evaluate_ablation.py` reseeds at the start of every row, so a row's result does not depend on
   which rows ran or were skipped before it under `--all`.
 - Each result's `source` record carries `"seed"`. A rerun repeats bit for bit on the same GPU and
@@ -59,6 +61,8 @@ Scripts write a `source` record with every result: a `"source"` key inside JSON 
 | `A1`–`A12`, `A15` JSON (`scripts/evaluate_ablation.py`) | `data/processed/test.csv`, row checkpoint | A3: static; A4–A9, A15: dynamic; τ₀ = 0.548 (Tier-1 validation Youden, `outputs/models/tier1_mobilenet_threshold.json`), W = 50, δ = 0.05 | per row: MC 20 and/or TTA 10 on escalated cases | Tier 1 raw; Tier 2 temperature-scaled only when the row uses conformal prediction (A7, A15) |
 | `A13` JSON (`scripts/evaluate_tiered.py`) | test split; Ark+ checkpoint | dynamic, as above | MC 20 × TTA 10 | Tier 2 temperature-scaled, T = 1.621 |
 | `A13_Tiered_ArkPlus_predictions.csv` (`scripts/evaluate_tiered.py`; Drive and SHA-256 manifest only, not in git: it carries NIH image IDs) | as `A13` JSON | as `A13` JSON | MC 20 × TTA 10 | `tiered_prob`: Tier 1 raw on kept cases, Tier 2 temperature-scaled on escalated ones; the A13 JSON (rerun for ticket 13) carries its own `source` and `metrics.ece` |
+| `A13_Tiered_ArkPlus_predictions.csv` after ticket 14 (batched `scripts/evaluate_tiered.py`: Tier 1 fp32 on whole batches, the dynamic threshold replayed over the Tier 1 confidences in file order, escalated images through micro-batched AMP MC × TTA) | as `A13` JSON | as `A13` JSON | MC 20 × TTA 10 | per image: `tier1_prob` (raw), `escalated`, `tier2_prob_raw` (T = 1) and `tier2_prob_cal` (T = 1.621) from the same MC × TTA draws, `tiered_prob`, `conformal_set` (class names joined by a pipe), `mc_var` and `tta_var` (Law-of-Total-Variance split), `deferred` (variance > 0.1 or a two-class set); Tier 2 columns are empty on kept cases |
+| `a13_single_pass/` (`scripts/recompute_a13_single_pass.py`, CPU; `A13_analysis_inputs.csv` stays out of git: it carries NIH image IDs) | `A13_Tiered_ArkPlus_predictions.csv` | as `A13` JSON | MC 20 × TTA 10 | A13 versions of Table 5 (cascade block: Tier 1 vs A13), Table 6 and Figure 3 (before: Tier 2 raw on escalated cases; after: `tiered_prob`; Tier 1 raw in both), Table 10 (thresholds on `tiered_prob`); the published versions above stay as they are |
 | `A14`, `A14b` JSON (`scripts/evaluate_chexpert.py`) | CheXpert cohorts; Ark+ checkpoint, q̂ from `q_hat_ark_plus.pt` | dynamic, as above | MC 20 × TTA 10 | Tier 2 temperature-scaled, T = 1.621 (the A13 temperature, read from `q_hat_ark_plus.pt`); rerun at `4ec755c` |
 | `tiered_predictions*.csv`, `val_predictions*.csv` (`scripts/export_predictions.py`) | test / val split | static τ = 0.75 (15.7% escalation on test) | Tier 2 single pass | `tiered_prob`, `prob_uncal` raw; `prob_cal` temperature-scaled, T = 1.800 (Ark+) |
 | `statistical_comparison.csv` | `tiered_predictions.csv` + `tiered_predictions_efficientnet.csv` | as the predictions | single pass | raw (`tiered_prob`, `tier2_prob`) |
