@@ -211,10 +211,23 @@ def check_result_files(paths: Iterable[str | Path]) -> list[str]:
             errors.append(f"{path.name}: placeholder rows without real metrics: {placeholders}")
     for path in (p for p in files if p.suffix == ".csv"):
         frame = pd.read_csv(path)
-        bad_cols = [
-            c for c in frame.columns
-            if "prob" in c and pd.api.types.is_numeric_dtype(frame[c]) and not frame[c].map(math.isfinite).all()
-        ]
+        bad_cols = []
+        escalated_mask = None
+        if "escalated" in frame.columns:
+            if pd.api.types.is_bool_dtype(frame["escalated"]):
+                escalated_mask = frame["escalated"]
+            else:
+                bad_cols.append("escalated")
+        for c in frame.columns:
+            if "prob" not in c or not pd.api.types.is_numeric_dtype(frame[c]):
+                continue
+            if escalated_mask is not None and c.startswith("tier2_"):
+                esc_ok = frame.loc[escalated_mask, c].map(math.isfinite).all()
+                nonesc_ok = frame.loc[~escalated_mask, c].map(lambda v: math.isnan(v) or math.isfinite(v)).all()
+                if not (esc_ok and nonesc_ok):
+                    bad_cols.append(c)
+            elif not frame[c].map(math.isfinite).all():
+                bad_cols.append(c)
         if bad_cols:
             errors.append(f"{path.name}: non-finite values in columns {bad_cols}")
     return errors

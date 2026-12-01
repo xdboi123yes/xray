@@ -109,6 +109,8 @@ outputs/results/*
 !outputs/results/statistical_comparison.csv
 !outputs/results/selective_comparison.json
 !outputs/results/*.source.json
+!outputs/results/a13_single_pass/
+outputs/results/a13_single_pass/A13_analysis_inputs.csv
 !outputs/provenance/
 outputs/provenance/*
 # SHA-256 anchor for every result, plus the provenance records it pins (small JSON/TXT).

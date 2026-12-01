@@ -28,6 +28,13 @@
     "mc": 20,
     "tta": 10
   },
-  "probabilities": "Tier 1 raw softmax; Tier 2 temperature-scaled (T=1.621, fitted on val.csv)",
-  "limit": null
+  "probabilities": "Tier 1 raw softmax (fp32); Tier 2 temperature-scaled (T=1.621, fitted on val.csv); tier2_prob_raw is the same MC x TTA draws at T=1",
+  "avg_inference_time_ms": "batched wall clock per image incl. data loading, not a latency",
+  "batching": {
+    "batch_size": 16,
+    "micro_batch": 1024,
+    "amp": true
+  },
+  "limit": null,
+  "seed": 42
 }

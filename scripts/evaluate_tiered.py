@@ -1,9 +1,10 @@
 import argparse
+import dataclasses
 import json
 import math
 import os
 import sys
-from collections.abc import Sequence
+import time
 from pathlib import Path
 from typing import Any
 
@@ -13,8 +14,11 @@ import torch
 from torch.utils.data import DataLoader, Subset
 from tqdm import tqdm
 
-# Add src/ to path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src')))
+# Add src/ and the project root to path, so this runs both by path and as `python -m scripts...`.
+_PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, os.path.join(_PROJECT_ROOT, 'src'))
+if _PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, _PROJECT_ROOT)
 
 from tcrp.config import get_settings
 from tcrp.data.augmentation import ClassicalAugmentation
@@ -29,9 +33,17 @@ from tcrp.evaluation.metrics import (
 )
 from tcrp.evaluation.provenance import result_source, write_source_sidecar
 from tcrp.evaluation.seeding import add_seed_argument, seed_everything
-from tcrp.models import ModelFactory, TieredSystem
+from tcrp.models import ModelFactory
 from tcrp.uncertainty.calibration import calibrate_temperature
 from tcrp.uncertainty.conformal import ConformalPredictor
+
+from scripts.evaluate_ablation import (
+    EvalConfig,
+    assert_finite_probs,
+    predict_probs_plain,
+    predict_probs_uncertain_decomposed_at,
+    routing_decisions,
+)
 
 
 def setup_mlflow_local(
@@ -80,23 +92,124 @@ def load_model_weights(model: torch.nn.Module, weights_path: str, device: torch.
         checkpoint = checkpoint['model_state_dict']
     model.load_state_dict(checkpoint)
 
+# TieredSystem's deferral rule: flag an escalated case whose predicted-class variance exceeds this
+# value or whose conformal set holds both classes.
+DEFERRAL_VARIANCE = 0.1
+CLASSES = ("No Finding", "Pneumothorax")
+
+
+def run_cascade(
+    tier1: torch.nn.Module,
+    tier2: torch.nn.Module,
+    dataset: Any,
+    *,
+    tau0: float,
+    window: int,
+    delta: float,
+    mc_passes: int,
+    tta_passes: int,
+    temperature: float,
+    cp: ConformalPredictor | None,
+    cfg: EvalConfig,
+    device: torch.device,
+) -> pd.DataFrame:
+    """Run the A13 cascade over ``dataset`` in batches; return one row per image, in file order.
+
+    Same decisions as ``TieredSystem.route`` image by image: routing depends only on the Tier 1
+    confidences in file order, so Tier 1 runs on whole batches (fp32, so AMP cannot flip a
+    borderline routing decision) and the dynamic threshold is replayed over them afterwards.
+    Escalated images then go through micro-batched MC Dropout x TTA, which yields the raw and the
+    temperature-scaled Tier 2 probabilities from the same forwards.
+    """
+    t1_loader = DataLoader(
+        dataset, batch_size=max(cfg.batch_size, 64), shuffle=False, num_workers=cfg.num_workers
+    )
+    image_ids: list[str] = []
+    y_true: list[int] = []
+    tier1_prob: list[float] = []
+    tier1_conf: list[float] = []
+    tier1_cfg = dataclasses.replace(cfg, amp=False)
+    for images, labels, ids in tqdm(t1_loader, desc="A13 tier1"):
+        probs = predict_probs_plain(tier1, images, tier1_cfg, device)
+        tier1_prob.extend(probs[:, 1].tolist())
+        tier1_conf.extend(probs.max(dim=1).values.tolist())
+        y_true.extend(int(v) for v in labels.tolist())
+        image_ids.extend(str(i) for i in ids)
+
+    escalated = routing_decisions(tier1_conf, tau0, window, delta)
+    escalated_idx = [i for i, esc in enumerate(escalated) if esc]
+    n = len(y_true)
+    nan = float("nan")
+    tier2_raw = [nan] * n
+    tier2_cal = [nan] * n
+    mc_var = [nan] * n
+    tta_var = [nan] * n
+    conformal_set: list[str | None] = [None] * n
+    deferred = [False] * n
+
+    t2_loader = DataLoader(
+        Subset(dataset, escalated_idx), batch_size=cfg.batch_size, shuffle=False,
+        num_workers=cfg.num_workers,
+    )
+    pos = 0
+    for images, _, _ in tqdm(t2_loader, desc="A13 tier2"):
+        (cal, cal_total_var, cal_epi_var, cal_tta_var), (raw, _, _, _) = (
+            predict_probs_uncertain_decomposed_at(
+                tier2, images, mc_passes, tta_passes, cfg, device,
+                temperatures=(temperature, 1.0),
+            )
+        )
+        for b in range(cal.shape[0]):
+            i = escalated_idx[pos]
+            pos += 1
+            tier2_cal[i] = float(cal[b, 1])
+            tier2_raw[i] = float(raw[b, 1])
+            # Binary softmax: both classes carry the same variance, so class 1 stands for either.
+            mc_var[i] = float(cal_epi_var[b, 1])
+            tta_var[i] = float(cal_tta_var[b, 1])
+            pred_cls = int(cal[b].argmax().item())
+            pred_set = cp.predict_set(cal[b : b + 1]) if cp is not None and cp.q_hat is not None else None
+            conformal_set[i] = "|".join(pred_set) if pred_set is not None else None
+            deferred[i] = float(cal_total_var[b, pred_cls]) > DEFERRAL_VARIANCE or (
+                pred_set is not None and len(pred_set) > 1
+            )
+
+    return pd.DataFrame(
+        {
+            "image_id": image_ids,
+            "y_true": y_true,
+            "tier1_prob": tier1_prob,
+            "escalated": escalated,
+            "tier2_prob_raw": tier2_raw,
+            "tier2_prob_cal": tier2_cal,
+            "tiered_prob": [tier2_cal[i] if escalated[i] else tier1_prob[i] for i in range(n)],
+            "conformal_set": conformal_set,
+            "mc_var": mc_var,
+            "tta_var": tta_var,
+            "deferred": deferred,
+        }
+    )
+
+
 def write_results(
     results_dir: str | Path,
     run_name: str,
     *,
-    image_ids: Sequence[str],
-    y_true: Sequence[int],
-    y_probs: Sequence[float],
-    tiers: Sequence[int],
+    records: pd.DataFrame,
     summary: dict[str, Any],
     source: dict[str, Any],
     ece_bins: int = 15,
 ) -> Path:
-    """Write ``<run_name>.json`` (metrics incl. the Table 4 calibration set) and the per-image probabilities.
+    """Write ``<run_name>.json`` (metrics incl. the Table 4 calibration set) and the per-image records.
 
-    The probabilities go to ``<run_name>_predictions.csv`` with a ``.source.json`` sidecar, so the
-    pooled ECE can be recomputed or re-binned without rerunning the cascade.
+    ``records`` is the frame :func:`run_cascade` returns. It goes to ``<run_name>_predictions.csv``
+    with a ``.source.json`` sidecar, so the pooled ECE and the single-pass analyses (Tables 5, 6
+    and 10, Figure 3) can be recomputed for A13 without rerunning the cascade. The escalation and
+    deferral rates are derived from the records; ``summary`` adds the remaining JSON fields.
     """
+    y_true = records["y_true"].astype(int).tolist()
+    y_probs = records["tiered_prob"].astype(float).tolist()
+    assert_finite_probs(y_probs, run_name)
     out_dir = Path(results_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     metrics = compute_all_metrics(y_true, y_probs, threshold=0.5)
@@ -109,19 +222,14 @@ def write_results(
     )
 
     predictions_path = out_dir / f"{run_name}_predictions.csv"
-    pd.DataFrame(
-        {
-            "image_id": list(image_ids),
-            "y_true": list(y_true),
-            "tier": list(tiers),
-            "tiered_prob": list(y_probs),
-        }
-    ).to_csv(predictions_path, index=False)
+    records.to_csv(predictions_path, index=False)
     write_source_sidecar(predictions_path, source)
 
     json_path = out_dir / f"{run_name}.json"
     payload = {
         "run_name": run_name,
+        "percent_tier2": float(records["escalated"].mean() * 100),
+        "flagged_for_review_rate": float(records["deferred"].mean()),
         **summary,
         "predictions": predictions_path.name,
         "source": source,
@@ -138,6 +246,12 @@ def main() -> None:
     parser.add_argument('--tier2-backbone', type=str, default="efficientnet_b4", choices=["efficientnet_b4", "ark_plus"],
                         help="Tier 2 model backbone type")
     parser.add_argument('--limit', type=int, default=None, help="Evaluate only the first N images (smoke runs; never for reported numbers)")
+    parser.add_argument('--batch-size', type=int, default=16, help="Escalated images per Tier 2 batch")
+    parser.add_argument('--micro-batch', type=int, default=256,
+                        help="Max images per GPU forward (the VRAM knob)")
+    parser.add_argument('--num-workers', type=int, default=2, help="DataLoader worker processes")
+    parser.add_argument('--amp', action=argparse.BooleanOptionalAction, default=True,
+                        help="fp16 autocast for Tier 2 on CUDA (Tier 1 always runs in fp32)")
     settings = get_settings()
     add_seed_argument(parser, default=settings.evaluation.seed)
     args = parser.parse_args()
@@ -212,17 +326,24 @@ def main() -> None:
             print(f"Warning: could not load {temp_path} ({exc}); fitting on Validation Split.")
 
     val_csv = "data/processed/val.csv"
-    if not loaded_temp and os.path.exists(val_csv):
+    if not loaded_temp:
+        # Fail loudly: a silent T = 1.0 would publish raw Tier 2 probabilities as calibrated
+        # ones and write that temperature into q_hat_<backbone>.pt, which A14/A14b read.
+        if not os.path.exists(val_csv):
+            raise SystemExit(f"Neither {temp_path} nor {val_csv} exists; cannot temperature-scale Tier 2.")
         print("Fitting post-hoc temperature scaling strictly on Validation Split (val.csv)...")
         val_dataset = NIHChestXrayDataset(csv_file=val_csv, transform=eval_transform)
         val_loader = DataLoader(val_dataset, batch_size=32, shuffle=False)
         _, fitted_temp = calibrate_temperature(tier2, val_loader, device)
-        temperature = (
-            float(fitted_temp)
-            if (math.isfinite(float(fitted_temp)) and float(fitted_temp) > 0.05)
-            else 1.0
+        if not (math.isfinite(float(fitted_temp)) and float(fitted_temp) > 0.05):
+            raise SystemExit(f"Validation-Split temperature fit diverged (T={fitted_temp}).")
+        temperature = float(fitted_temp)
+        os.makedirs(os.path.dirname(temp_path), exist_ok=True)
+        torch.save(
+            {"temperature": temperature, "backbone": args.tier2_backbone, "temperature_split": "val"},
+            temp_path,
         )
-        print(f"Fitted Validation-Split temperature (T_cal={temperature:.4f})")
+        print(f"Fitted and saved Validation-Split temperature (T_cal={temperature:.4f}) to {temp_path}")
 
     # Conformal Predictor calibrated strictly on disjoint Calibration Split with temperature scaling.
     # Scope per backbone so ark_plus runs never overwrite EfficientNet's outputs/results/q_hat.pt.
@@ -292,88 +413,42 @@ def main() -> None:
         except (json.JSONDecodeError, ValueError, OSError) as e:
             print(f"Warning: could not parse {threshold_path} ({e}); using default threshold {static_threshold}.")
         
-    # Build dynamic/static config dict for TieredSystem compatibility
-    config_dict = {
-        "model": {
-            "confidence_threshold": static_threshold,
-            "threshold_window_size": settings.model.threshold_window_size,
-            "threshold_delta": 0.0 if not args.dynamic_threshold else settings.model.threshold_delta,
-            "mc_dropout_passes": settings.model.mc_dropout_passes,
-            "tta_passes": settings.model.tta_passes,
-        },
-        "data": {
-            "image_size": settings.data.image_size,
-        }
-    }
-        
-    # Tiered System
-    tiered_system = TieredSystem(
-        tier1, tier2, config_dict, conformal_predictor=cp, temperature=temperature
-    )
-    
-    # Dataset
-    image_size = settings.data.image_size
+    window = settings.model.threshold_window_size
+    delta = settings.model.threshold_delta if args.dynamic_threshold else 0.0
+    mc_passes, tta_passes = settings.model.mc_dropout_passes, settings.model.tta_passes
+
     test_csv = 'data/processed/test.csv'
-    
     if not os.path.exists(test_csv):
-        print("Error: Test set not found. Please run preprocessing first.")
-        if mlflow_on:
-            mlflow.end_run()
-        return
-        
+        raise SystemExit(f"{test_csv} not found - run preprocessing first.")
     test_dataset: NIHChestXrayDataset | Subset[Any] = NIHChestXrayDataset(
-        csv_file=test_csv,
-        transform=ClassicalAugmentation(image_size=image_size, is_training=False).pipeline
+        csv_file=test_csv, transform=eval_transform
     )
-    
     if args.limit is not None:
         test_dataset = smoke_subset(test_dataset, args.limit)
-    # DataLoader (batch size 1 for sequential routing simulation)
-    test_loader = DataLoader(test_dataset, batch_size=1, shuffle=False)
-    
-    print(f"Evaluating {len(test_dataset)} images...")
-    
-    y_true: list[int] = []
-    y_probs: list[float] = []
-    eval_image_ids: list[str] = []
-    tiers: list[int] = []
-    conformal_probs: list[list[float]] = []
-    conformal_labels: list[int] = []
-    tier2_count = 0
-    flagged_count = 0
-    total_inference_time = 0.0
-    
-    for images, labels, image_ids in tqdm(test_loader, desc="Evaluating System"):
-        images = images.to(device)
-        label = labels.item()
-        image_id = image_ids[0] if isinstance(image_ids, (list, tuple)) else image_ids
-        
-        result = tiered_system.route(images, image_id=image_id)
-        
-        y_true.append(label)
-        # 'Pneumothorax' is class 1. If prediction is Pneumothorax, confidence applies to class 1.
-        prob = result.confidence if result.prediction == 'Pneumothorax' else 1.0 - result.confidence
-            
-        y_probs.append(float(prob))
-        eval_image_ids.append(str(image_id))
-        tiers.append(int(result.tier_used))
+    cfg = EvalConfig(
+        batch_size=args.batch_size, micro_batch=args.micro_batch, num_workers=args.num_workers,
+        amp=args.amp, limit=args.limit, seed=args.seed,
+    )
+    print(
+        f"Evaluating {len(test_dataset)} images (batch={cfg.batch_size} micro={cfg.micro_batch} "
+        f"amp={cfg.amp and device.type == 'cuda'} mc={mc_passes} tta={tta_passes})..."
+    )
 
-        if result.tier_used == 2:
-            tier2_count += 1
-            if cp.q_hat is not None:
-                conformal_probs.append([1.0 - prob, prob])
-                conformal_labels.append(int(label))
-            if result.flagged_for_review:
-                flagged_count += 1
-            
-        total_inference_time += result.inference_time_ms
-        
-    percent_tier2 = (tier2_count / len(test_dataset)) * 100
-    avg_inference_time = total_inference_time / len(test_dataset)
+    start = time.time()
+    records = run_cascade(
+        tier1, tier2, test_dataset, tau0=static_threshold, window=window, delta=delta,
+        mc_passes=mc_passes, tta_passes=tta_passes, temperature=temperature,
+        cp=cp if cp.q_hat is not None else None, cfg=cfg, device=device,
+    )
+    avg_inference_time = (time.time() - start) * 1000.0 / max(1, len(records))
+
+    escalated = records[records["escalated"]]
     conformal_extra: dict[str, object] = {}
-    if cp.q_hat is not None and conformal_probs:
+    if cp.q_hat is not None and len(escalated):
+        p1 = escalated["tier2_prob_cal"].to_numpy(dtype=float)
         cp_report = cp.evaluate_predictions(
-            conformal_probs, conformal_labels, split_name=f"{args.run_name}_test"
+            [[1.0 - p, p] for p in p1], escalated["y_true"].astype(int).tolist(),
+            split_name=f"{args.run_name}_test",
         )
         conformal_extra = {
             "conformal_q_hat": cp_report.q_hat,
@@ -385,7 +460,7 @@ def main() -> None:
             "conformal_coverage_class0": cp_report.coverage_class0,
             "conformal_coverage_class1": cp_report.coverage_class1,
         }
-    
+
     temperature_note = (
         f"temperature-scaled (T={temperature:.3f}, fitted on val.csv)"
         if temperature != 1.0
@@ -394,14 +469,16 @@ def main() -> None:
     source = result_source(
         "scripts/evaluate_tiered.py",
         [test_csv, tier1_path, tier2_path, threshold_path],
-        routing={
-            "mode": "dynamic" if args.dynamic_threshold else "static",
-            "tau0": static_threshold,
-            "window": settings.model.threshold_window_size,
-            "delta": settings.model.threshold_delta if args.dynamic_threshold else 0.0,
-        },
-        passes={"mc": settings.model.mc_dropout_passes, "tta": settings.model.tta_passes},
-        probabilities=f"Tier 1 raw softmax; Tier 2 {temperature_note}",
+        routing={"mode": "dynamic" if args.dynamic_threshold else "static",
+                 "tau0": static_threshold, "window": window, "delta": delta},
+        passes={"mc": mc_passes, "tta": tta_passes},
+        probabilities=(
+            f"Tier 1 raw softmax (fp32); Tier 2 {temperature_note}; "
+            "tier2_prob_raw is the same MC x TTA draws at T=1"
+        ),
+        avg_inference_time_ms="batched wall clock per image incl. data loading, not a latency",
+        batching={"batch_size": cfg.batch_size, "micro_batch": cfg.micro_batch,
+                  "amp": cfg.amp and device.type == "cuda"},
         limit=args.limit,
         seed=args.seed,
     )
@@ -410,28 +487,25 @@ def main() -> None:
     results_marker = write_results(
         "outputs/results",
         args.run_name,
-        image_ids=eval_image_ids,
-        y_true=y_true,
-        y_probs=y_probs,
-        tiers=tiers,
+        records=records,
         summary={
             "tier2_backbone": args.tier2_backbone,
             "dynamic_threshold": bool(args.dynamic_threshold),
             "temperature_val_fitted": temperature,
-            "percent_tier2": percent_tier2,
-            "flagged_for_review_rate": flagged_count / max(1, len(test_dataset)),
             "avg_inference_time_ms": avg_inference_time,
             **conformal_extra,
         },
         source=source,
         ece_bins=settings.evaluation.ece_bins,
     )
-    metrics = json.loads(results_marker.read_text(encoding="utf-8"))["metrics"]
+    payload = json.loads(results_marker.read_text(encoding="utf-8"))
+    metrics = payload["metrics"]
+    percent_tier2 = payload["percent_tier2"]
     print(f"Saved evaluation results to {results_marker}")
 
     print("\n--- Evaluation Results ---")
     print(f"Percent Tier 2: {percent_tier2:.2f}%")
-    print(f"Avg Inference Time: {avg_inference_time:.2f} ms")
+    print(f"Avg Inference Time (batched wall clock): {avg_inference_time:.2f} ms")
     for k, v in metrics.items():
         print(f"{k}: {v:.4f}")
 

@@ -666,7 +666,7 @@ def test_where_escalation_helps_paragraph_matches_the_selective_comparison() -> 
     assert [token for token in expected if token not in line] == []
     stats = {r["Metric"]: r for r in _csv("statistical_comparison.csv") if r["Comparison"].startswith("MobileNetV2")}
     assert f3(float(stats["ACCURACY"]["Model1_Score"])) == f3(float(s["tier1_accuracy_all"]))
-    assert f3(float(stats["ACCURACY"]["Model2_Score"])) == f3(float(s["cascade_accuracy_all"]))
+    assert f3(float(stats["ACCURACY"]["Model2_Score"])) == f3(_json("A13_Tiered_ArkPlus.json")["metrics"]["accuracy"])
     discussion = _line(_tex(), "Third, the heavy Tier-2 backbone")
     assert (f"({pct(float(s['escalated_tier2_accuracy']))} versus "
             f"{pct(float(s['escalated_tier1_accuracy']))})") in discussion
@@ -750,9 +750,11 @@ def test_every_change_against_the_submitted_text_renders_blue() -> None:
 # Numbers no tracked artifact holds. Each is a constant, a literature value, an affiliation, or a
 # value whose source is local only; a new measured number belongs in an artifact, not here.
 _UNTRACKED_NUMBERS = {
+    "0.004": "AUC gain A15 (0.924) minus A1 (0.920)",
+    "0.456": "ImageNet normalisation mean (constant)",
     "0.485": "ImageNet normalisation mean (constant)",
     "1.05": "TTA scale range 0.95-1.05 (config.yaml)",
-    "1.800": "single-pass Swin-B T_cal, temperature.pt (local; docs/reproducibility.md row)",
+    "2.7": "TikZ architecture diagram spacing (2.7cm)",
     "3.13": "Python 3.13 (requirements-lock.txt)",
     "6.3": "incidence, roberts2023bts",
     "100,000": "incidence denominator, roberts2023bts",
@@ -800,7 +802,7 @@ def _traceable_numbers() -> set[str]:
     values += [*totals.values(), 100 * totals["pneumothorax"] / totals["images"]]
     gen = json.loads((provenance / "synthetic_generation_summary.json").read_text(encoding="utf-8"))
     values += [gen["total_seeds"] * gen["num_variations"]]
-    return {f"{scale * v:.{d}f}" for v in values if v == v and abs(v) != float("inf")
+    return {f"{scale * abs(v):.{d}f}" for v in values if v == v and abs(v) != float("inf")
             for scale in (1, 100) for d in range(5)}
 
 

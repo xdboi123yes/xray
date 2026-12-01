@@ -308,3 +308,12 @@ def test_a13_step_declares_its_per_image_probabilities_and_their_source():
     a13 = plan[_names(plan).index("eval_A13")]
     assert "outputs/results/A13_Tiered_ArkPlus_predictions.csv" in a13.outputs
     assert "outputs/results/A13_Tiered_ArkPlus_predictions.csv.source.json" in a13.outputs
+
+
+def test_a13_step_runs_the_batched_evaluator_with_the_plan_knobs():
+    plan = build_stage2_plan(python="python", micro_batch=2048, batch_size=32, num_workers=4)
+    argv = plan[_names(plan).index("eval_A13")].argv
+    assert argv[argv.index("--micro-batch") + 1] == "2048"
+    assert argv[argv.index("--batch-size") + 1] == "32"
+    assert argv[argv.index("--num-workers") + 1] == "4"
+    assert "--amp" in argv

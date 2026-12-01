@@ -543,3 +543,65 @@ def test_result_integrity_accepts_clean_results(tmp_path: Path) -> None:
 
     (tmp_path / "A1.json").write_text(json.dumps({"metrics": {"auc_roc": 0.92}}))
     assert find_result_integrity_errors(tmp_path) == []
+
+
+def test_result_integrity_allows_tier2_nan_only_when_not_escalated(tmp_path: Path) -> None:
+    import pandas as pd
+    from tcrp.evaluation.provenance import check_result_files
+
+    clean = tmp_path / "A13_clean_predictions.csv"
+    pd.DataFrame(
+        {
+            "image_id": ["a", "b"],
+            "y_true": [0, 1],
+            "tier1_prob": [0.05, 0.45],
+            "escalated": [False, True],
+            "tier2_prob_raw": [float("nan"), 0.80],
+            "tier2_prob_cal": [float("nan"), 0.72],
+            "tiered_prob": [0.05, 0.72],
+        }
+    ).to_csv(clean, index=False)
+    assert check_result_files([clean]) == []
+
+    bad_escalated = tmp_path / "A13_bad_predictions.csv"
+    pd.DataFrame(
+        {
+            "image_id": ["a", "b"],
+            "y_true": [0, 1],
+            "tier1_prob": [0.05, 0.45],
+            "escalated": [False, True],
+            "tier2_prob_raw": [float("nan"), float("nan")],
+            "tier2_prob_cal": [float("nan"), 0.72],
+            "tiered_prob": [0.05, 0.72],
+        }
+    ).to_csv(bad_escalated, index=False)
+    errors = check_result_files([bad_escalated])
+    assert len(errors) == 1 and "tier2_prob_raw" in errors[0]
+
+    # Single-pass CSVs compute tier2_prob on every image, including non-escalated rows.
+    all_images = tmp_path / "tiered_predictions.csv"
+    pd.DataFrame(
+        {
+            "image_id": ["a", "b"],
+            "y_true": [0, 1],
+            "tier1_prob": [0.05, 0.45],
+            "escalated": [False, True],
+            "tier2_prob": [0.04, 0.72],
+            "tiered_prob": [0.05, 0.72],
+        }
+    ).to_csv(all_images, index=False)
+    assert check_result_files([all_images]) == []
+
+    inf_nonesc = tmp_path / "tiered_inf.csv"
+    pd.DataFrame(
+        {
+            "image_id": ["a", "b"],
+            "y_true": [0, 1],
+            "tier1_prob": [0.05, 0.45],
+            "escalated": [False, True],
+            "tier2_prob": [float("inf"), 0.72],
+            "tiered_prob": [0.05, 0.72],
+        }
+    ).to_csv(inf_nonesc, index=False)
+    inf_errors = check_result_files([inf_nonesc])
+    assert len(inf_errors) == 1 and "tier2_prob" in inf_errors[0]

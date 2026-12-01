@@ -168,7 +168,9 @@ def build_stage2_plan(
         Step(
             "eval_A13",
             (*py, "scripts/evaluate_tiered.py", "--run-name", "A13_Tiered_ArkPlus",
-             "--tier2-backbone", "ark_plus", "--dynamic-threshold", "true"),
+             "--tier2-backbone", "ark_plus", "--dynamic-threshold", "true",
+             "--batch-size", str(batch_size), "--micro-batch", str(micro_batch),
+             "--num-workers", str(num_workers), "--amp"),
             inputs=(TEST_CSV, T1, ARK, THRESHOLD, *calibrated),
             outputs=(
                 "outputs/results/A13_Tiered_ArkPlus.json",
@@ -311,6 +313,16 @@ def run_smoke(plan: list[Step], root: Path, n_images: int) -> dict[str, Any]:
             missing = [p for p in step.outputs if not (root / p).is_file()]
             problems = ([f"rc={rc}"] if rc else []) + ([f"missing {missing}"] if missing else [])
             problems += check_result_files(root / p for p in step.outputs if (root / p).is_file())
+            if not problems:
+                for p in step.outputs:
+                    if p.endswith(".json") and (root / p).is_file():
+                        try:
+                            payload = json.loads((root / p).read_text(encoding="utf-8"))
+                        except json.JSONDecodeError as exc:
+                            problems.append(f"{Path(p).name}: invalid JSON ({exc})")
+                            continue
+                        if isinstance(payload, dict) and payload.get("dynamic_threshold") and payload.get("percent_tier2") == 0.0:
+                            problems.append(f"{Path(p).name}: 0% escalated under dynamic routing (use --smoke >= 128 so W=50 activates)")
             estimate = seconds * step.full_n / n_images if step.smoke == "scale" and step.full_n else seconds
             rows.append({"step": step.name, "status": "failed" if problems else "ok", "seconds": seconds,
                          "estimated_full_seconds": round(estimate, 2), "detail": "; ".join(problems)})

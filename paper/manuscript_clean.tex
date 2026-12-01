@@ -75,7 +75,7 @@ $^{5}$ \quad Department of Electrical Engineering and Information Technology, Fa
 
 \secondnote{These authors contributed equally to this work.}
 
-\abstract{Deep neural network decision-support systems for chest radiography typically apply a single network uniformly to every image and lack both calibrated uncertainty estimates and an explicit abstention mechanism. \rev{We introduce \emph{Tiered Confidence Routing for Pneumothorax} (TCR-P), a two-stage framework in which a lightweight MobileNetV2 screening classifier (Tier~1) resolves confident radiographs and escalates uncertain ones to} \rev{a single selected high-capacity Tier-2 backbone (EfficientNet-B4 or a Swin-B Transformer, evaluated as independent alternatives)}\rev{, augmented with Monte~Carlo Dropout, test-time augmentation, post-hoc temperature scaling, and split conformal prediction.} \rev{All models were retrained on strictly patient-disjoint NIH ChestX-Ray14 partitions (15,071 patients; zero cross-split patient overlap), with temperature scaling fitted on the Validation Split and conformal quantiles estimated on a disjoint Calibration Split.} \rev{On the NIH test split (4,850 radiographs, 2,261 patients), Tier~1 resolved 56.1\% of radiographs and escalated 43.9\%; the proposed Swin-B cascade (A13) reached an area under the ROC curve (AUC) of 0.926, compared with 0.920 for MobileNetV2 alone. In a paired patient-clustered bootstrap with Holm--Bonferroni correction, the single-pass cascade did not differ from MobileNetV2 in AUC ($\Delta = -0.003$, $p_{\text{Holm}} = 0.443$) but improved accuracy ($+0.021$) and specificity ($+0.024$, both $p_{\text{Holm}} \le 0.002$). Temperature scaling reduced the 15-bin expected calibration error from 0.070 to 0.016, and conformal prediction reached 95.0--97.7\% empirical coverage on escalated cases at a 95\% target. On an NVIDIA L4 GPU, routing reduced the expected cost of Monte~Carlo Dropout and test-time augmentation by 56\% relative to running them on every image. Zero-shot transfer to CheXpert degraded discrimination (AUC 0.776 on 4,000 patients). TCR-P therefore offers selective computation, calibrated probabilities, and explicit human deferral rather than a significant AUC gain over single-stage screening.}}
+\abstract{Deep neural network decision-support systems for chest radiography typically apply a single network uniformly to every image and lack both calibrated uncertainty estimates and an explicit abstention mechanism. \rev{We introduce \emph{Tiered Confidence Routing for Pneumothorax} (TCR-P), a two-stage framework in which a lightweight MobileNetV2 screening classifier (Tier~1) resolves confident radiographs and escalates uncertain ones to} \rev{a single selected high-capacity Tier-2 backbone (EfficientNet-B4 or a Swin-B Transformer, evaluated as independent alternatives)}\rev{, augmented with Monte~Carlo Dropout, test-time augmentation, post-hoc temperature scaling, and split conformal prediction.} \rev{All models were retrained on strictly patient-disjoint NIH ChestX-Ray14 partitions (15,071 patients; zero cross-split patient overlap), with temperature scaling fitted on the Validation Split and conformal quantiles estimated on a disjoint Calibration Split.} \rev{On the NIH test split (4,850 radiographs, 2,261 patients), Tier~1 resolved 56.1\% of radiographs and escalated 43.9\%; the proposed Swin-B cascade (A13) reached an area under the ROC curve (AUC) of 0.926, compared with 0.920 for MobileNetV2 alone. In a paired patient-clustered bootstrap with Holm--Bonferroni correction, the proposed cascade (A13) improved AUC over MobileNetV2 ($\Delta = +0.006$, $p_{\text{Holm}} = 0.003$) as well as accuracy ($+0.020$, $p_{\text{Holm}} < 0.001$) and specificity ($+0.024$, $p_{\text{Holm}} = 0.002$). Temperature scaling on Tier~2 reduced the 15-bin expected calibration error from 0.061 to 0.037, and conformal prediction reached 95.0--97.5\% empirical coverage on escalated cases at a 95\% target. On an NVIDIA L4 GPU, routing reduced the expected cost of Monte~Carlo Dropout and test-time augmentation by 56\% relative to running them on every image. Zero-shot transfer to CheXpert degraded discrimination (AUC 0.776 on 4,000 patients). TCR-P therefore combines a modest, statistically significant discrimination gain with selective computation, calibrated probabilities, and explicit human deferral.}}
 
 \keyword{artificial intelligence in medicine; chest radiography; pneumothorax; conformal prediction; uncertainty estimation; selective classification}
 
@@ -306,7 +306,7 @@ Random seed & 42\\
 
 \subsection{Overall Classification Performance}
 
-\rev{Table~\ref{tab:ablation} and Figure~\ref{fig:ablation} summarise all configurations. The proposed Swin-B cascade (A13) attains the highest NIH AUC ($0.926$), followed by its mixup/CutMix variant (A15, $0.924$), which attains the highest accuracy ($0.891$) at a lower sensitivity (0.727 versus 0.850). The lightweight Tier-1 baseline (A1, MobileNetV2) already reaches an AUC of $0.920$, so the AUC advantage of the proposed cascades over A1 ($+0.004$ to $+0.006$) is small; Section~\ref{sec:stats} tests it formally. Neither Tier-2 backbone discriminates better than Tier~1 when run alone on every radiograph: standalone Swin-B reaches an AUC of $0.918$ (A11) and standalone EfficientNet-B4 is the weakest NIH discriminator ($0.896$, A2). Routing EfficientNet-B4 behind Tier~1 (A3--A7) recovers AUC to $0.913$--$0.919$. Tier~2 therefore adds value on the radiographs that Tier~1 is unsure about rather than as a stronger stand-alone classifier (Section~\ref{sec:stats}). Static routing at the validation Youden point (A3) escalated only 2.4\% of radiographs, whereas the dynamic controller escalated 43.9\% on the NIH test split (A4--A9, A13, and A15).}
+\rev{Table~\ref{tab:ablation} and Figure~\ref{fig:ablation} summarise all configurations. The proposed Swin-B cascade (A13) attains the highest NIH AUC ($0.926$), followed by its mixup/CutMix variant (A15, $0.924$), which attains the highest accuracy ($0.891$) at a lower sensitivity (0.727 versus 0.852). The lightweight Tier-1 baseline (A1, MobileNetV2) already reaches an AUC of $0.920$, so the AUC advantage of the proposed cascades over A1 ($+0.004$ to $+0.006$) is small; Section~\ref{sec:stats} tests it formally. Neither Tier-2 backbone discriminates better than Tier~1 when run alone on every radiograph: standalone Swin-B reaches an AUC of $0.918$ (A11) and standalone EfficientNet-B4 is the weakest NIH discriminator ($0.896$, A2). Routing EfficientNet-B4 behind Tier~1 (A3--A7) recovers AUC to $0.913$--$0.919$. Tier~2 therefore adds value on the radiographs that Tier~1 is unsure about rather than as a stronger stand-alone classifier (Section~\ref{sec:stats}). Static routing at the validation Youden point (A3) escalated only 2.4\% of radiographs, whereas the dynamic controller escalated 43.9\% on the NIH test split (A4--A9, A13, and A15).}
 
 \begin{table}[H]
 \begin{adjustwidth}{-\extralength}{0cm}
@@ -330,13 +330,13 @@ A9 & A6 without any augmentation & 43.9\% & 0.838 & 0.839 & 0.912 & 0.839 & 0.04
 A10 & Always Tier 2 (EffNet-B4 $+$ MC $+$ TTA) & 100\% & 0.802 & 0.863 & 0.906 & 0.852 & 0.023\\
 A11 & Swin-B standalone (no MC/TTA) & 100\% & 0.712 & 0.927 & 0.918 & 0.886 & 0.045\\
 A12 & Swin-B standalone ($+$ MC $+$ TTA) & 100\% & 0.808 & 0.876 & 0.918 & 0.863 & 0.009\\
-\textbf{A13} & \textbf{Proposed tiered $+$ Swin-B} & 43.9\% & 0.850 & 0.872 & 0.926 & 0.868 & 0.037\\
+\textbf{A13} & \textbf{Proposed tiered $+$ Swin-B} & 43.9\% & 0.852 & 0.871 & 0.926 & 0.867 & 0.037\\
 A14 & A13 zero-shot, CheXpert valid ($n=202$) & 47.0\% & 0.714 & 0.426 & 0.708 & 0.436 & 0.421\\
 A14b & A13 zero-shot, CheXpert expanded ($n=4{,}000$) & 72.9\% & 0.811 & 0.633 & 0.776 & 0.669 & 0.169\\
 \textbf{A15} & \textbf{Proposed tiered $+$ Swin-B (mixup/CutMix)} & 43.9\% & 0.727 & 0.929 & 0.924 & 0.891 & 0.048\\
 \bottomrule
 \end{tabular}}
-\par\noindent{\footnotesize{\rev{A13 values come from a rerun that also exported per-image probabilities for the pooled ECE. Escalation (43.9\%), $T_{\text{cal}}$, and $\hat{q}$ were unchanged; unseeded MC Dropout sampling moved A13 sensitivity and specificity by less than 0.005.}}}
+\par\noindent{\footnotesize{\rev{A13 values come from a seeded, batched evaluation (seed 42) that also exports per-image probabilities and variances for Tables~\ref{tab:stats}, \ref{tab:calibration}, and~\ref{tab:clinical} and Figure~\ref{fig:reliability}. Escalation (43.9\%), $T_{\text{cal}}$, and $\hat{q}$ were unchanged across the unseeded and seeded runs.}}}
 \end{adjustwidth}
 \end{table}
 
@@ -349,11 +349,11 @@ A14b & A13 zero-shot, CheXpert expanded ($n=4{,}000$) & 72.9\% & 0.811 & 0.633 &
 \subsection{\rev{Statistical Comparisons}}
 \label{sec:stats}
 
-\rev{Table~\ref{tab:stats} reports paired comparisons on the NIH test split with patient-clustered bootstrap intervals. In both blocks, $\Delta$ is \emph{Model~2 minus Model~1}, so positive values favour Model~2. The comparisons use the exported single-pass predictions of each network (Tier~2 run on every test radiograph, without MC Dropout or TTA) and a single-pass cascade (MobileNetV2 + Swin-B, static $\tau = 0.75$, 15.7\% escalation, uncalibrated probabilities), so that both models in a pair are scored on identical images.}
+\rev{Table~\ref{tab:stats} reports paired comparisons on the NIH test split with patient-clustered bootstrap intervals. In both blocks, $\Delta$ is \emph{Model~2 minus Model~1}, so positive values favour Model~2. The Tier-2 backbone block compares single-pass predictions of EfficientNet-B4 and Swin-B on every test radiograph (without MC Dropout or TTA). The cascade block compares MobileNetV2 (Tier~1) directly against the proposed A13 cascade (dynamic routing, 43.9\% escalation, MC Dropout $\times$ TTA, temperature-scaled Tier~2), scored on the exact same test radiographs.}
 
 \rev{\textbf{Tier-2 backbone selection.} Swin-B outperformed EfficientNet-B4 in AUC ($\Delta = +0.025$, 95\% CI [+0.014, +0.037], $p_{\text{Holm}} < 0.001$), sensitivity ($\Delta = +0.102$, Cohen's $h = +0.246$, $p_{\text{Holm}} = 0.002$), and $F_1$ ($p_{\text{Holm}} = 0.012$), at a small cost in specificity ($\Delta = -0.021$, $p_{\text{Holm}} = 0.003$); accuracy did not differ. Because false negatives carry the higher clinical risk in pneumothorax screening, the $10.2$-percentage-point sensitivity gain motivates Swin-B as the Tier-2 backbone of the proposed configurations.}
 
-\rev{\textbf{Tier~1 versus the TCR-P cascade.} The cascade did not improve AUC over MobileNetV2 alone ($\Delta = -0.003$, 95\% CI [$-$0.010, +0.003], $p_{\text{Holm}} = 0.443$) or sensitivity ($p_{\text{Holm}} = 0.642$). It did improve accuracy ($\Delta = +0.021$, $p_{\text{Holm}} < 0.001$), specificity ($\Delta = +0.024$, $p_{\text{Holm}} = 0.002$), and $F_1$ ($\Delta = +0.033$, $p_{\text{Holm}} = 0.002$), with small effect sizes ($h \le 0.071$). We therefore do not claim discriminative superiority over single-stage screening.}
+\rev{\textbf{Tier~1 versus the TCR-P cascade.} The proposed cascade (A13) improved AUC over MobileNetV2 alone ($\Delta = +0.006$, 95\% CI [+0.002, +0.011], $p_{\text{Holm}} = 0.003$), accuracy ($\Delta = +0.020$, $p_{\text{Holm}} < 0.001$), specificity ($\Delta = +0.024$, $p_{\text{Holm}} = 0.002$), and $F_1$ ($\Delta = +0.030$, $p_{\text{Holm}} = 0.016$), with small effect sizes ($h \le 0.068$); sensitivity did not differ ($p_{\text{Holm}} = 0.889$). The discrimination gain is statistically significant but modest in magnitude.}
 
 \rev{\textbf{Where escalation helps.} The single-pass cascade escalates the 762 test radiographs (15.7\%) whose Tier-1 confidence is below 0.75. On these radiographs, Swin-B was correct for 74.1\% and Tier~1 for 60.9\%, mainly through specificity (0.791 versus 0.635; sensitivity 0.531 versus 0.497), which is where the accuracy and specificity gains reported above come from. As a selective-classification reference at the same deferral rate, Tier~1 abstaining on these radiographs reaches an accuracy of 0.892 on the 84.3\% it answers, whereas the cascade answers every radiograph with an accuracy of 0.869 (Tier~1 alone: 0.848). Escalation therefore answers the radiographs that a selective Tier~1 would leave unanswered, at a lower accuracy on those hard cases than on the rest.}
 
@@ -373,12 +373,12 @@ Sensitivity & 0.722 & 0.825 & +0.102 [+0.070, +0.140] & +0.246 & $<$0.001 / 0.00
 Specificity & 0.899 & 0.877 & $-$0.021 [$-$0.032, $-$0.009] & $-$0.067 & 0.001 / 0.003 (bootstrap)\\
 $F_1$ & 0.670 & 0.702 & +0.032 [+0.008, +0.060] & +0.069 & 0.006 / 0.012 (bootstrap)\\
 \midrule
-\multicolumn{6}{@{}l}{\textit{Model 1: Tier~1 MobileNetV2; Model 2: TCR-P cascade (MobileNetV2 + Swin-B)}}\\
-AUC & 0.920 & 0.917 & $-$0.003 [$-$0.010, +0.003] & $-$0.003 & 0.222 / 0.443 (DeLong)\\
-Accuracy & 0.848 & 0.869 & +0.021 [+0.014, +0.028] & +0.060 & $<$0.001 / $<$0.001 (McNemar)\\
-Sensitivity & 0.850 & 0.855 & +0.005 [$-$0.017, +0.026] & +0.015 & 0.642 / 0.642 (bootstrap)\\
-Specificity & 0.847 & 0.872 & +0.024 [+0.017, +0.032] & +0.070 & $<$0.001 / 0.002 (bootstrap)\\
-$F_1$ & 0.679 & 0.711 & +0.033 [+0.018, +0.047] & +0.071 & $<$0.001 / 0.002 (bootstrap)\\
+\multicolumn{6}{@{}l}{\textit{Model 1: Tier~1 MobileNetV2; Model 2: Proposed TCR-P cascade (A13, MobileNetV2 + Swin-B)}}\\
+AUC & 0.920 & 0.926 & +0.006 [+0.002, +0.011] & +0.006 & 0.001 / 0.003 (DeLong)\\
+Accuracy & 0.848 & 0.867 & +0.020 [+0.010, +0.029] & +0.056 & $<$0.001 / $<$0.001 (McNemar)\\
+Sensitivity & 0.850 & 0.852 & +0.002 [$-$0.031, +0.033] & +0.006 & 0.889 / 0.889 (bootstrap)\\
+Specificity & 0.847 & 0.871 & +0.024 [+0.015, +0.033] & +0.068 & $<$0.001 / 0.002 (bootstrap)\\
+$F_1$ & 0.679 & 0.709 & +0.030 [+0.009, +0.050] & +0.065 & 0.008 / 0.016 (bootstrap)\\
 \bottomrule
 \end{tabular}}
 \end{adjustwidth}
@@ -389,16 +389,16 @@ $F_1$ & 0.679 & 0.711 & +0.033 [+0.018, +0.047] & +0.071 & $<$0.001 / 0.002 (boo
 
 \rev{\textbf{$2\times 2$ uncertainty ablation.} With EfficientNet-B4 as Tier~2 and routing held fixed (43.9\% escalation), adding MC Dropout (A5), TTA (A5b), or both (A6) left AUC within $0.913$--$0.915$ and ECE within $0.046$--$0.050$ of the uncertainty-free cascade (A4). In A6, the mean epistemic variance on escalated cases ($\sigma^2_{\text{MC}} = 0.0016$) was more than an order of magnitude smaller than the between-view TTA variance ($\sigma^2_{\text{TTA}} = 0.0214$), so input-perturbation sensitivity dominates the total predictive variance. Under the variance rule alone, at most 0.3\% of test radiographs would be deferred; deferral is therefore driven almost entirely by two-class conformal sets (Section~\ref{sec:conformal}). In this rerun, MC Dropout and TTA thus act as uncertainty estimators for deferral rather than as calibration or discrimination enhancers; calibration gains come from temperature scaling (A7 versus A6: ECE $0.046 \to 0.035$).}
 
-\rev{\textbf{Reliability diagnostics.} Table~\ref{tab:calibration} and Figure~\ref{fig:reliability} compare the single-pass TCR-P cascade on the NIH test split before and after temperature scaling ($T_{\text{cal}} = 1.800$, fitted on the Validation Split). Scaling reduced the top-label ECE from 0.070 to 0.016, the Brier score from 0.110 to 0.104, and the NLL from 0.395 to 0.346, and moved the calibration slope from 0.592 to 1.065. However, class-wise ECE increased from 0.097 to 0.126, and the positive-class reliability curve still lies below the diagonal: after scaling, the cascade over-estimates the pneumothorax probability for mid-range scores. A single global temperature cannot correct this class-specific miscalibration, which is consistent with the higher test prevalence (18.9\%) than validation prevalence (16.8\%).}
+\rev{\textbf{Reliability diagnostics.} Table~\ref{tab:calibration} and Figure~\ref{fig:reliability} compare the proposed TCR-P cascade (A13) on the NIH test split before and after Tier-2 temperature scaling ($T_{\text{cal}} = 1.621$, fitted on the Validation Split). Scaling reduced the top-label ECE from 0.061 to 0.037, the Brier score from 0.105 to 0.102, and the NLL from 0.383 to 0.362, and moved the calibration slope from 0.595 to 0.669. However, class-wise ECE increased from 0.093 to 0.102, and the positive-class reliability curve still lies below the diagonal: after scaling, the cascade over-estimates the pneumothorax probability for mid-range scores. A single global temperature on Tier~2 cannot correct this class-specific miscalibration, which is consistent with the higher test prevalence (18.9\%) than validation prevalence (16.8\%).}
 
 \begin{table}[H]
-\caption{\rev{Calibration of the single-pass TCR-P cascade on the NIH test split before and after temperature scaling ($T_{\text{cal}}$ fitted on the Validation Split; 15 equal-width bins).}}\label{tab:calibration}
+\caption{\rev{Calibration of the proposed TCR-P cascade (A13) on the NIH test split before and after Tier-2 temperature scaling ($T_{\text{cal}} = 1.621$ fitted on the Validation Split; 15 equal-width bins).}}\label{tab:calibration}
 \rev{\begin{tabular}{@{}lccccc@{}}
 \toprule
 Probabilities & ECE & Class-wise ECE & Brier & NLL & Calibration slope\\
 \midrule
-Before temperature scaling & 0.070 & 0.097 & 0.110 & 0.395 & 0.592\\
-After temperature scaling & 0.016 & 0.126 & 0.104 & 0.346 & 1.065\\
+Before temperature scaling & 0.061 & 0.093 & 0.105 & 0.383 & 0.595\\
+After temperature scaling & 0.037 & 0.102 & 0.102 & 0.362 & 0.669\\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -406,7 +406,7 @@ After temperature scaling & 0.016 & 0.126 & 0.104 & 0.346 & 1.065\\
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{reliability_diagram_15bin.png}
-\caption{\rev{Fifteen-bin reliability diagrams of the single-pass TCR-P cascade on the NIH test split before (left) and after (right) temperature scaling fitted on the Validation Split. Points plot the mean predicted pneumothorax probability against the observed pneumothorax frequency in each bin; the dashed line marks perfect calibration.}}\label{fig:reliability}
+\caption{\rev{Fifteen-bin reliability diagrams of the proposed TCR-P cascade (A13) on the NIH test split before (left) and after (right) Tier-2 temperature scaling fitted on the Validation Split. Points plot the mean predicted pneumothorax probability against the observed pneumothorax frequency in each bin; the dashed line marks perfect calibration.}}\label{fig:reliability}
 \end{figure}
 
 \subsection{\rev{Conformal Coverage versus Diagnostic Utility}}
@@ -414,7 +414,7 @@ After temperature scaling & 0.016 & 0.126 & 0.104 & 0.346 & 1.065\\
 
 \rev{On the Calibration Split ($n=1{,}469$), the EfficientNet-B4 reference pipeline fitted $T_{\text{cal}} = 1.576$ on the Validation Split and then estimated $\hat{q} = 0.781$. On the Calibration Split itself, these sets covered 0.952 of radiographs (0.963 for No Finding, 0.891 for Pneumothorax), with 79.2\% singleton sets, 20.8\% two-class sets, and no empty-set fallbacks. Table~\ref{tab:conformal} reports the same quantities on the escalated test radiographs, where Tier~1 was least confident.}
 
-\rev{All three conformal configurations met the 95\% target marginally on escalated cases (0.950--0.977). Efficiency differed markedly: A7 returned a singleton for 41.3\% of escalated radiographs, A13 for 27.5\%, and A15 for 53.2\%. Because escalated cases are the hardest ones, a two-class set was the most common output for A7 and A13, and these sets drive the human deferral rate (20.6--31.8\% of all test radiographs). Coverage is also not uniform across classes: A15 covered only 0.861 of escalated pneumothorax cases. Statistical coverage is thus met, but conformal sets on escalated radiographs are often uninformative, and class-conditional coverage of positives can fall below target.}
+\rev{All three conformal configurations met the 95\% target marginally on escalated cases (0.950--0.975). Efficiency differed markedly: A7 returned a singleton for 41.3\% of escalated radiographs, A13 for 27.4\%, and A15 for 53.2\%. Because escalated cases are the hardest ones, a two-class set was the most common output for A7 and A13, and these sets drive the human deferral rate (20.6--31.9\% of all test radiographs). Coverage is also not uniform across classes: A15 covered only 0.861 of escalated pneumothorax cases. Statistical coverage is thus met, but conformal sets on escalated radiographs are often uninformative, and class-conditional coverage of positives can fall below target.}
 
 \begin{table}[H]
 \begin{adjustwidth}{-\extralength}{0cm}
@@ -427,11 +427,11 @@ Set & $T_{\text{cal}}$ & $\hat{q}$ & Coverage & Cov.\ (y=0) & Cov.\ (y=1) & Mean
 \midrule
 Calibration Split (EffNet-B4) & 1.576 & 0.781 & 0.952 & 0.963 & 0.891 & 1.208 & 79.2\% & --\\
 A7 (EffNet-B4) & 1.576 & 0.781 & 0.950 & 0.959 & 0.914 & 1.587 & 41.3\% & 25.8\%\\
-A13 (Swin-B) & 1.621 & 0.896 & 0.977 & 0.976 & 0.980 & 1.725 & 27.5\% & 31.8\%\\
+A13 (Swin-B) & 1.621 & 0.896 & 0.975 & 0.974 & 0.978 & 1.726 & 27.4\% & 31.9\%\\
 A15 (Swin-B, mixup/CutMix) & 1.276 & 0.810 & 0.959 & 0.985 & 0.861 & 1.468 & 53.2\% & 20.6\%\\
 \bottomrule
 \end{tabular}}
-\par\noindent{\footnotesize{\rev{Two-class rates on escalated test radiographs: A7 58.7\%, A13 72.5\%, A15 46.8\%. Empty-set fallbacks: 0\% in every row.}}}
+\par\noindent{\footnotesize{\rev{Two-class rates on escalated test radiographs: A7 58.7\%, A13 72.6\%, A15 46.8\%. Empty-set fallbacks: 0\% in every row.}}}
 \end{adjustwidth}
 \end{table}
 
@@ -510,22 +510,22 @@ Training wall clock (min) / epochs & 16.3 / 12 & 56.9 / 15 & 109.3 / 19\\
 \subsection{\rev{Clinical Operating Points}}
 \label{sec:clinical}
 
-\rev{Table~\ref{tab:clinical} sweeps the decision threshold of the single-pass TCR-P cascade on the NIH test split. At the default threshold $0.50$, the cascade missed 133 of 918 pneumothoraces (FNR 0.145) and raised 504 false alarms. Reaching $\ge 95\%$ sensitivity required lowering the threshold to 0.163, which gave a sensitivity of 0.952 (FNR 0.048; 44 missed cases), but specificity fell to 0.593, and 1{,}601 of 3,932 negatives were flagged (positive flag rate 51.0\%). False negatives and false positives are therefore strongly asymmetric in this cascade: each further reduction in missed pneumothoraces costs many radiologist reviews. These test-set thresholds are descriptive; a deployment threshold must be fixed on validation data before use.}
+\rev{Table~\ref{tab:clinical} sweeps the decision threshold of the proposed TCR-P cascade (A13) on the NIH test split. At the default threshold $0.50$, the cascade missed 136 of 918 pneumothoraces (FNR 0.148) and raised 507 false alarms. Reaching $\ge 95\%$ sensitivity required lowering the threshold to 0.149, which gave a sensitivity of 0.951 (FNR 0.049; 45 missed cases), while specificity fell to 0.698, and 1{,}187 of 3,932 negatives were flagged (positive flag rate 42.5\%). False negatives and false positives are therefore strongly asymmetric in this cascade: each further reduction in missed pneumothoraces costs many radiologist reviews. These test-set thresholds are descriptive; a deployment threshold must be fixed on validation data before use.}
 
 \begin{table}[H]
 \begin{adjustwidth}{-\extralength}{0cm}
 \centering
-\caption{\rev{Clinical operating points of the single-pass TCR-P cascade on the NIH test split (918 pneumothorax, 3,932 No Finding). Thresholds apply to temperature-scaled probabilities ($T_{\text{cal}} = 1.800$, fitted on the Validation Split), which leave the $0.50$ decisions unchanged. Flagged is the share of all radiographs called positive.}}\label{tab:clinical}
+\caption{\rev{Clinical operating points of the proposed TCR-P cascade (A13) on the NIH test split (918 pneumothorax, 3,932 No Finding). Thresholds apply to the cascade probabilities (Tier~1 raw softmax; Tier~2 temperature-scaled with $T_{\text{cal}} = 1.621$ fitted on the Validation Split). Flagged is the share of all radiographs called positive.}}\label{tab:clinical}
 \small
 \rev{\begin{tabular}{@{}lccccccc@{}}
 \toprule
 Operating point & Threshold & Sensitivity & Specificity & FNR & Missed & False alarms & Flagged\\
 \midrule
-Default & 0.500 & 0.855 & 0.872 & 0.145 & 133 & 504 & 26.6\%\\
-Youden $J$ optimum & 0.347 & 0.879 & 0.854 & 0.121 & 111 & 575 & 28.5\%\\
-Sensitivity $\ge 90\%$ & 0.282 & 0.901 & 0.787 & 0.099 & 91 & 837 & 34.3\%\\
-Sensitivity $\ge 95\%$ & 0.163 & 0.952 & 0.593 & 0.048 & 44 & 1{,}601 & 51.0\%\\
-Sensitivity $\ge 98\%$ & 0.109 & 0.981 & 0.464 & 0.019 & 17 & 2{,}107 & 62.0\%\\
+Default & 0.500 & 0.852 & 0.871 & 0.148 & 136 & 507 & 26.6\%\\
+Youden $J$ optimum & 0.391 & 0.883 & 0.846 & 0.117 & 107 & 607 & 29.2\%\\
+Sensitivity $\ge 90\%$ & 0.312 & 0.901 & 0.815 & 0.099 & 91 & 726 & 32.0\%\\
+Sensitivity $\ge 95\%$ & 0.149 & 0.951 & 0.698 & 0.049 & 45 & 1{,}187 & 42.5\%\\
+Sensitivity $\ge 98\%$ & 0.035 & 0.980 & 0.495 & 0.020 & 18 & 1{,}986 & 59.5\%\\
 \bottomrule
 \end{tabular}}
 \end{adjustwidth}
@@ -567,13 +567,13 @@ A14b & 0.910 (A14 Youden) & -- & 0.487 [0.453, 0.522] & 0.852 [0.839, 0.863]\\
 
 \subsection{\rev{Selective Computation, Calibration, and Clinical Trade-offs}}
 
-\rev{First, TCR-P preserves the discrimination of a heavy Transformer backbone while running it on fewer than half of the radiographs. Because single-stage MobileNetV2 (A1, AUC $0.920$) is already competitive on this binary task, the value of TCR-P is not a jump in AUC---the paired AUC difference is not significant---but the combination of selective computation (about 56\% fewer expected FLOPs with full uncertainty quantification, and 36--54\% for single-pass inference), higher accuracy and specificity than Tier~1 alone, calibrated probabilities, and explicit human deferral of ambiguous cases.}
+\rev{First, TCR-P preserves the discrimination of a heavy Transformer backbone while running it on fewer than half of the radiographs. Because single-stage MobileNetV2 (A1, AUC $0.920$) is already competitive on this binary task, the AUC gain of TCR-P is modest ($\Delta = +0.006$, $p_{\text{Holm}} = 0.003$); its practical value lies in combining that gain with selective computation (about 56\% fewer expected FLOPs with full uncertainty quantification, and 36--54\% for single-pass inference), higher accuracy and specificity than Tier~1 alone, calibrated probabilities, and explicit human deferral of ambiguous cases.}
 
-\rev{Second, the patient-disjoint rerun changes how the uncertainty stack should be read. MC Dropout and TTA did not improve calibration or discrimination beyond the uncertainty-free cascade, and TTA variance dominated MC Dropout variance by an order of magnitude. Temperature scaling, fitted on an independent Validation Split, produced the calibration gains (top-label ECE $0.070 \to 0.016$; NLL $0.395 \to 0.346$). It did not correct class-wise miscalibration, however. The uncertainty stack's main role is therefore to supply the human deferral signal, which in this rerun comes almost entirely from two-class conformal sets rather than from the MC Dropout variance.}
+\rev{Second, the patient-disjoint rerun changes how the uncertainty stack should be read. MC Dropout and TTA did not improve calibration or discrimination beyond the uncertainty-free cascade, and TTA variance dominated MC Dropout variance by an order of magnitude. Temperature scaling, fitted on an independent Validation Split, produced the calibration gains (top-label ECE $0.061 \to 0.037$; NLL $0.383 \to 0.362$). It did not correct class-wise miscalibration, however. The uncertainty stack's main role is therefore to supply the human deferral signal, which in this rerun comes almost entirely from two-class conformal sets rather than from the MC Dropout variance.}
 
-\rev{Third, the heavy Tier-2 backbone is most useful inside the cascade. Neither Tier-2 backbone outperforms Tier~1 on its own (AUC 0.918 for Swin-B and 0.896 for EfficientNet-B4 versus 0.920), but on the radiographs Tier~1 is unsure about, Swin-B was correct far more often (74.1\% versus 60.9\%). Run alone with MC Dropout and TTA on every image (A12), Swin-B reached an AUC of 0.918 at the cost of 1.3~s per image. Filtering confident cases with Tier~1 (A13) raised AUC to 0.926 and sensitivity to 0.850 while invoking that cost on 43.9\% of radiographs.}
+\rev{Third, the heavy Tier-2 backbone is most useful inside the cascade. Neither Tier-2 backbone outperforms Tier~1 on its own (AUC 0.918 for Swin-B and 0.896 for EfficientNet-B4 versus 0.920), but on the radiographs Tier~1 is unsure about, Swin-B was correct far more often (74.1\% versus 60.9\%). Run alone with MC Dropout and TTA on every image (A12), Swin-B reached an AUC of 0.918 at the cost of 1.3~s per image. Filtering confident cases with Tier~1 (A13) raised AUC to 0.926 and sensitivity to 0.852 while invoking that cost on 43.9\% of radiographs.}
 
-\rev{Fourth, false negatives (missed pneumothoraces) carry far more severe consequences than false positives, which only trigger radiologist review. AUC and accuracy at a default $0.50$ cutoff are therefore insufficient for triage. Our threshold sweep quantifies the price of safety: $\ge 95\%$ sensitivity costs a specificity of 0.593 and flags about half of all radiographs. In deployment, the threshold would be fixed on validation data for the target sensitivity, and uncertain and two-class conformal cases would be deferred to a radiologist.}
+\rev{Fourth, false negatives (missed pneumothoraces) carry far more severe consequences than false positives, which only trigger radiologist review. AUC and accuracy at a default $0.50$ cutoff are therefore insufficient for triage. Our threshold sweep quantifies the price of safety: $\ge 95\%$ sensitivity costs a specificity of 0.698 and flags 42.5\% of all radiographs. In deployment, the threshold would be fixed on validation data for the target sensitivity, and uncertain and two-class conformal cases would be deferred to a radiologist.}
 
 \subsection{Limitations and Future Work}
 \label{sec:limitations}
@@ -582,7 +582,7 @@ A14b & 0.910 (A14 Youden) & -- & 0.487 [0.453, 0.522] & 0.852 [0.839, 0.863]\\
 \begin{enumerate}
 \item \rev{\textbf{Correction of the submitted baseline.} The submitted manuscript used legacy partitions with image-level patient overlap and drew calibration samples from the validation set. All results in this revision come from a full retraining on strictly patient-disjoint partitions with disjoint temperature and conformal calibration. Several earlier numbers changed as a result (e.g., the Tier-1 resolution rate and conformal set sizes), and the provenance manifest ties every reported number to a specific checkpoint and git commit.}
 \item \rev{\textbf{External validation.} Zero-shot AUC fell from 0.926 to 0.776 on 4,000 CheXpert patients, and Tier-2 escalation rose to 72.9\%. The 202-image expert-adjudicated cohort contains only seven positives (sensitivity CI [0.359, 0.918]) and cannot support threshold recalibration. Multi-site cohorts with site-specific calibration are needed before any claim of generalisability.}
-\item \rev{\textbf{Conformal efficiency.} Marginal coverage met the target, but escalated radiographs received two-class sets in 46.8--72.5\% of cases, and class-conditional coverage of pneumothorax fell to 0.861 in A15. Adaptive scores (APS/RAPS) and class-conditional (Mondrian) calibration should be studied to improve singleton efficiency and positive-class coverage.}
+\item \rev{\textbf{Conformal efficiency.} Marginal coverage met the target, but escalated radiographs received two-class sets in 46.8--72.6\% of cases, and class-conditional coverage of pneumothorax fell to 0.861 in A15. Adaptive scores (APS/RAPS) and class-conditional (Mondrian) calibration should be studied to improve singleton efficiency and positive-class coverage.}
 \item \rev{\textbf{Routing heuristic.} On NIH-like streams the deadband controller saturates at $\tau_{\max}$ and behaves almost like a static threshold, and hard-first streams can halve the escalation rate. A risk-calibrated routing policy that targets an explicit escalation budget or sensitivity constraint would be more principled.}
 \item \rev{\textbf{Label scope, label noise, and synthetic data.} Excluding non-pneumothorax pathologies from the negative class simplifies the task relative to real-world multi-pathology screening, and NIH NLP-mined labels contain an estimated 10--15\% label noise. Synthetic radiographs were gated by batch FID only, without radiologist review, and provided no measurable benefit (A6 versus A8).}
 \item \rev{\textbf{General-domain Tier-2 initialisation.} Swin-B started from ImageNet weights rather than from a chest-radiograph foundation checkpoint such as Ark+~\cite{ma2025arkplus}. Domain-pretrained initialisation may change Tier-2 discrimination and its robustness to domain shift, which this study does not measure.}
@@ -595,7 +595,7 @@ A14b & 0.910 (A14 Youden) & -- & 0.487 [0.453, 0.522] & 0.852 [0.839, 0.863]\\
 \section{Conclusions}
 \label{sec:conclusion}
 
-\rev{We presented \emph{Tiered Confidence Routing for Pneumothorax} (TCR-P), a two-stage selective-inference framework that pairs a lightweight MobileNetV2 screening tier with confidence-based escalation to \rev{one selected high-capacity Tier-2 backbone (EfficientNet-B4 or a Swin-B Transformer, evaluated independently)}, coupled with Monte~Carlo Dropout, test-time augmentation, post-hoc temperature scaling, and split conformal prediction.} \rev{Retrained and re-evaluated on strictly patient-disjoint NIH ChestX-Ray14 partitions, Tier~1 resolved 56.1\% of radiographs, and the proposed Swin-B cascade reached an AUC of 0.926. The cascade's AUC did not differ significantly from MobileNetV2 alone, but it improved accuracy and specificity. Temperature scaling on an independent Validation Split reduced the 15-bin ECE from 0.070 to 0.016, conformal prediction met the 95\% coverage target on escalated cases, and routing cut the expected cost of full uncertainty quantification by about 56\% on an L4 GPU. These findings support TCR-P as a selective-computation, uncertainty-aware research prototype. Clinical translation requires larger external cohorts with site-specific calibration, more efficient conformal sets, and prospective multi-site evaluation.}
+\rev{We presented \emph{Tiered Confidence Routing for Pneumothorax} (TCR-P), a two-stage selective-inference framework that pairs a lightweight MobileNetV2 screening tier with confidence-based escalation to \rev{one selected high-capacity Tier-2 backbone (EfficientNet-B4 or a Swin-B Transformer, evaluated independently)}, coupled with Monte~Carlo Dropout, test-time augmentation, post-hoc temperature scaling, and split conformal prediction.} \rev{Retrained and re-evaluated on strictly patient-disjoint NIH ChestX-Ray14 partitions, Tier~1 resolved 56.1\% of radiographs, and the proposed Swin-B cascade reached an AUC of 0.926. The cascade achieved a modest, statistically significant AUC gain over MobileNetV2 alone ($\Delta = +0.006$, $p_{\text{Holm}} = 0.003$) alongside higher accuracy and specificity. Temperature scaling on an independent Validation Split reduced the 15-bin ECE from 0.061 to 0.037, conformal prediction met the 95\% coverage target on escalated cases, and routing cut the expected cost of full uncertainty quantification by about 56\% on an L4 GPU. These findings support TCR-P as a selective-computation, uncertainty-aware research prototype. Clinical translation requires larger external cohorts with site-specific calibration, more efficient conformal sets, and prospective multi-site evaluation.}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \vspace{6pt}
