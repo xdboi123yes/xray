@@ -754,7 +754,6 @@ _UNTRACKED_NUMBERS = {
     "0.456": "ImageNet normalisation mean (constant)",
     "0.485": "ImageNet normalisation mean (constant)",
     "1.05": "TTA scale range 0.95-1.05 (config.yaml)",
-    "2.7": "TikZ architecture diagram spacing (2.7cm)",
     "3.13": "Python 3.13 (requirements-lock.txt)",
     "6.3": "incidence, roberts2023bts",
     "100,000": "incidence denominator, roberts2023bts",

@@ -218,3 +218,11 @@ temp/
 .deps_installed
 .workspace-parked
 release/
+
+# ──────────────────────────────────────────────────────────────────
+# Local-only notes and files
+# ──────────────────────────────────────────────────────────────────
+# Publication log and editorial correspondence (proof PDFs and replies live in dist/)
+*.local.md
+# requirements.txt is the single dependency list; uv writes this stub on its own
+/uv.lock

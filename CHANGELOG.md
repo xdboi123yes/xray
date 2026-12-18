@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
+- Figure 1 is now an image built by `scripts/build_figure1.py` (with the graphical abstract) instead of TikZ;
+  `scripts/build_figure_package.py` builds the restyled Figures 2 to 5 for the MDPI proof.
 - The patient-disjoint rerun is the only manuscript (`paper/`); the pre-rerun fallback package and
   every "Track A/B" name are gone. The Transformer Tier 2 is reported as Swin-B (ImageNet-initialised),
   which is how the rerun trained it (`docs/adr/0003-one-rerun-paper-and-swin-b-tier2.md`).

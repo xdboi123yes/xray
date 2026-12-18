@@ -132,26 +132,8 @@ Large labelled chest-radiograph repositories, notably NIH ChestX-Ray14~\cite{wan
 
 \begin{figure}[H]
 \centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}
-  \node[io] (input) at (0,0) {Chest\\radiograph $x$};
-  \node[proc, right=0.55cm of input] (pre) {Preprocessing\\{\tiny CLAHE, $224{\times}224$}};
-  \node[light, right=0.55cm of pre] (t1) {Tier 1\\MobileNetV2\\{\tiny 2.88M, 0.60 GFLOPs}};
-  \node[decision, right=0.7cm of t1] (dec) {$c_1(x)$\\$\geq \tau_t$?};
-  \node[io, right=2.7cm of dec] (out) {Output\\{\tiny $\hat{y}$, conf., $\sigma^2$, $C(x)$}};
-  \node[heavyblk, below=1.6cm of dec] (t2) {\rev{One selected Tier-2 backbone}\\{\tiny \rev{Either EfficientNet-B4 (3.01 GFLOPs)}}\\{\tiny \rev{or Swin-B (30.86 GFLOPs)}}\\{\tiny \rev{MC Dropout ($T{=}20$) $\times$ TTA ($K{=}10$)}}};
-  \node[proc] (cp) at (out |- t2) {\rev{Temperature $T_{\text{cal}}$}\\\rev{$+$ conformal set $C(x)$}\\{\tiny \rev{human deferral flag}}};
-
-  \draw[flow] (input) -- (pre);
-  \draw[flow] (pre) -- (t1);
-  \draw[flow] (t1) -- (dec);
-  \draw[flow] (dec) -- node[flowlab, above, pos=0.45]{\rev{accept (56.1\%)}} (out);
-  \draw[flow] (dec) -- node[flowlab, right]{\rev{escalate (43.9\%)}} (t2);
-  \draw[flow] (t2) -- (cp);
-  \draw[flow] (cp) -- (out);
-\end{tikzpicture}%
-}
-\caption{\rev{Overview of the TCR-P selective-routing architecture. A preprocessed radiograph (CLAHE, $224{\times}224$) is screened by Tier~1 (MobileNetV2). Confident cases ($c_1(x)\ge\tau_t$; 56.1\% of the patient-disjoint NIH test split) exit immediately. Uncertain cases (43.9\%) escalate to \emph{one} selected Tier-2 backbone (EfficientNet-B4 in A2--A10 or Swin-B in A11--A15), executed with Monte~Carlo Dropout, test-time augmentation, temperature scaling, and split conformal prediction. GFLOPs are per forward pass at $224{\times}224$.}}\label{fig:architecture}
+\includegraphics[width=\textwidth]{figure1_tcrp.png}
+\caption{\rev{Overview of the TCR-P selective-routing architecture. A frontal chest radiograph (representative NIH ChestX-Ray14 pneumothorax example shown raw and after CLAHE contrast enhancement, $224{\times}224$) is screened by Tier~1 (MobileNetV2). Confident cases ($c_1(x)\ge\tau_t$; 56.1\% of the patient-disjoint NIH test split) exit immediately, avoiding Tier-2 compute. Uncertain cases (43.9\%) escalate to \emph{one} selected Tier-2 backbone (EfficientNet-B4 in A2--A10 or Swin-B in A11--A15), executed with Monte~Carlo Dropout, test-time augmentation, temperature scaling, and split conformal prediction, with ambiguous cases ($C(x)=\{0,1\}$ or high variance $\sigma^2$) deferred for radiologist review. GFLOPs are per forward pass at $224{\times}224$.}}\label{fig:architecture}
 \end{figure}
 
 \subsection{Tiered Classifier and Notation}
